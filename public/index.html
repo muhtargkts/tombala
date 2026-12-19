@@ -24,6 +24,8 @@
     <p><button id="claim" style="width:100%"></button></p>
     <p><button id="regen" style="width:100%;background:#264653;color:#fff" hidden>🔄 Kartı değiştir</button></p>
     <div id="winners" class="muted"></div>
+    <h3 class="lbtitle">🏅 Sıralama</h3>
+    <div id="lb" class="lb compact"></div>
   </div>
 </div>
 <script src="/roll.js"></script>
@@ -36,7 +38,8 @@ let ws, card = null, gameId = null, state = null, marks = new Set(), shownLen = 
 $('name').value = localStorage.getItem('name') || '';
 
 const loadMarks = () => { marks = new Set(JSON.parse(localStorage.getItem('marks:' + gameId) || '[]')); };
-const saveMarks = () => localStorage.setItem('marks:' + gameId, JSON.stringify([...marks]));
+const sendMarks = () => ws && ws.readyState === 1 && ws.send(JSON.stringify({ type: 'marks', marks: [...marks] }));
+const saveMarks = () => { localStorage.setItem('marks:' + gameId, JSON.stringify([...marks])); sendMarks(); };
 
 function banner(text, cls) {
   const b = $('banner'); b.textContent = text; b.className = 'banner ' + (cls || ''); b.hidden = !text;
@@ -53,6 +56,7 @@ function connect() {
       card = m.card; gameId = m.gameId;
       if (m.regenerated) { marks = new Set(); saveMarks(); } else loadMarks();
       renderCard(); if (state) renderState();
+      sendMarks(); // tell the server what we have marked (also after a reconnect)
     }
     else if (m.type === 'error' && m.error === 'name-taken') backToJoin('Bu isim zaten alınmış. Başka bir isim yaz.')
     else if (m.type === 'error' && m.error === 'game-started') { banner('Oyun başladı, kart değiştirilemez.', 'err'); if (state) renderState(); }
@@ -86,6 +90,26 @@ function renderCard() {
   }));
 }
 
+function renderLb(list) {
+  const el = $('lb'); el.textContent = '';
+  const me = localStorage.getItem('name');
+  const rows = list.slice(0, 5);
+  const mine = list.find((e) => e.name === me);
+  const add = (e) => {
+    const row = document.createElement('div'); row.className = 'lbrow' + (e.name === me ? ' me' : '');
+    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = e.rank;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = e.name;
+    const bar = document.createElement('span'); bar.className = 'bar';
+    const fill = document.createElement('i'); fill.style.width = (e.marked / 15 * 100) + '%'; bar.append(fill);
+    const st = document.createElement('span'); st.className = 'st'; st.textContent = e.marked + '/15';
+    row.append(rk, nm, bar, st); el.append(row);
+  };
+  rows.forEach(add);
+  if (mine && !rows.includes(mine)) {
+    const sep = document.createElement('div'); sep.className = 'lbsep'; sep.textContent = '⋮'; el.append(sep); add(mine);
+  }
+}
+
 function paintRecent(list) { $('recent').textContent = list.reverse().join('  ·  '); }
 
 function renderState() {
@@ -101,6 +125,7 @@ function renderState() {
     paintRecent(d.slice(-6, -1));
   }
   shownLen = d.length;
+  renderLb(state.leaderboard);
   const open = state.stage <= 3;
   $('claim').textContent = open ? state.stageLabel + '!' : 'Oyun bitti';
   $('claim').disabled = !open;

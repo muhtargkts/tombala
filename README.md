@@ -65,7 +65,7 @@ If you started `cloudflared` yourself (or use a named tunnel / your own domain),
 
 **Drawing:** each draw plays a short rolling-ball animation. The number lands after about a second and is only then marked on the board, so nobody sees it early on a shared screen. Phones play the same animation and vibrate briefly when the number lands (if the phone supports it). Animations are skipped for people who enabled "reduce motion" on their device.
 
-Before the game starts, the joined players are listed under the board. Click **×** next to a name to remove that player (see "One card per person" below).
+The **🏅 Sıralama** panel on the right lists every player with their rank, a progress bar, marked numbers out of 15 and how many numbers they still need for the current prize ("3 kaldı"). **✋** means they could call the prize right now. **✗ n** means they marked n numbers that have not been drawn yet (those do not count). Click **×** next to a name to remove that player (see "One card per person" below).
 
 Announce each number out loud as well, as in the real game.
 
@@ -76,6 +76,8 @@ Announce each number out loud as well, as in the real game.
 3. When a number is called, tap it on your card to mark it. Tap again to unmark.
 4. When you complete the required rows, press the big button at the bottom (**Çinko 1!**, **Çinko 2!** or **Tombala!**).
 5. The server checks your claim against the numbers that were really drawn. A wrong claim shows an error and the game continues. A correct claim wins the prize.
+
+**Ranking.** Everybody sees a small leaderboard (top 5 and your own place) under the card. It is based on the numbers you mark: a mark counts only if that number has really been drawn. Ties are broken by who needs fewer numbers for the current prize. The ranking is for fun; prizes are still decided by the claim button.
 
 **One card per person.** Every player has exactly one card; changing the card replaces it, it never adds a second one. Names are unique (case and extra spaces ignored), so nobody can join twice from a second phone or a private tab with the same name. If someone really needs to come back from a new device or after clearing their browser data, the host removes the old entry with **×** on the admin page and the name is free again.
 
