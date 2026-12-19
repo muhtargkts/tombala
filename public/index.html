@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Tombala</title>
+<title data-i18n="title.player">Tombala</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="wrap">
+  <div id="langswitch" class="langswitch"></div>
   <div id="join">
     <h1>🎱 Tombala</h1>
-    <p>Adını yaz ve kartını al:</p>
-    <input id="name" maxlength="24" placeholder="Adın" autocomplete="off">
+    <p data-i18n="p.enterName"></p>
+    <input id="name" maxlength="24" data-i18n-ph="p.namePh" autocomplete="off">
     <div id="joinErr" class="banner err" hidden></div>
-    <p><button id="joinBtn" style="width:100%">Katıl</button></p>
+    <p><button id="joinBtn" style="width:100%" data-i18n="p.join"></button></p>
   </div>
   <div id="game" hidden>
     <div class="muted" id="who"></div>
@@ -22,18 +23,20 @@
     <div id="banner" class="banner" hidden></div>
     <div class="card" id="card"></div>
     <p><button id="claim" style="width:100%"></button></p>
-    <p><button id="regen" style="width:100%;background:#264653;color:#fff" hidden>🔄 Kartı değiştir</button></p>
+    <p><button id="regen" style="width:100%;background:#264653;color:#fff" hidden data-i18n="p.regen"></button></p>
     <div id="winners" class="muted"></div>
-    <h3 class="lbtitle">🏅 Sıralama</h3>
+    <h3 class="lbtitle" data-i18n="p.ranking"></h3>
     <div id="lb" class="lb compact"></div>
   </div>
 </div>
+<script src="/i18n.js"></script>
 <script src="/roll.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let playerId = localStorage.getItem('playerId');
 if (!playerId) { playerId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2); localStorage.setItem('playerId', playerId); }
 
+let joinErrKey = null;
 let ws, card = null, gameId = null, state = null, marks = new Set(), shownLen = null;
 $('name').value = localStorage.getItem('name') || '';
 
@@ -58,23 +61,26 @@ function connect() {
       renderCard(); if (state) renderState();
       sendMarks(); // tell the server what we have marked (also after a reconnect)
     }
-    else if (m.type === 'error' && m.error === 'name-taken') backToJoin('Bu isim zaten alınmış. Başka bir isim yaz.')
-    else if (m.type === 'error' && m.error === 'game-started') { banner('Oyun başladı, kart değiştirilemez.', 'err'); if (state) renderState(); }
-    else if (m.type === 'removed') backToJoin('Oyundan çıkarıldın. Tekrar katılabilirsin.')
+    else if (m.type === 'error' && m.error === 'name-taken') backToJoin('p.nameTaken')
+    else if (m.type === 'error' && m.error === 'game-started') { banner(t('p.started'), 'err'); if (state) renderState(); }
+    else if (m.type === 'removed') backToJoin('p.removed')
     else if (m.type === 'state') { state = m.state; renderState(); }
-    else if (m.type === 'error' && m.error === 'game-full') { banner('Oyun dolu.', 'err'); ws.onclose = null; }
+    else if (m.type === 'error' && m.error === 'game-full') { banner(t('p.full'), 'err'); ws.onclose = null; }
     else if (m.type === 'claimResult') {
-      if (m.ok) banner('🎉 ' + m.win.label + ' senin!', 'ok');
-      else banner(m.reason === 'invalid' ? 'Henüz tamamlanmadı! Yanlış çağrı.' : 'Şu an talep edilemez.', 'err');
+      if (m.ok) banner(t('p.won', { stage: t('stage.' + m.win.stage) }), 'ok');
+      else banner(t(m.reason === 'invalid' ? 'p.falseClaim' : 'p.cantClaim'), 'err');
     }
   };
 }
 
-function backToJoin(msg) {
+function backToJoin(key) {
   ws.onclose = null; ws.close(); card = null;
   localStorage.removeItem('name');
   $('game').hidden = true; $('join').hidden = false;
-  const e = $('joinErr'); e.textContent = msg; e.hidden = false;
+  joinErrKey = key; showJoinErr();
+}
+function showJoinErr() {
+  const e = $('joinErr'); e.hidden = !joinErrKey; if (joinErrKey) e.textContent = t(joinErrKey);
 }
 
 function renderCard() {
@@ -127,11 +133,11 @@ function renderState() {
   shownLen = d.length;
   renderLb(state.leaderboard);
   const open = state.stage <= 3;
-  $('claim').textContent = open ? state.stageLabel + '!' : 'Oyun bitti';
+  $('claim').textContent = open ? t('stage.' + state.stage) + '!' : t('p.gameOver');
   $('claim').disabled = !open;
   $('regen').hidden = d.length > 0; // new cards only before the first number is drawn
   $('winners').textContent = '';
-  state.winners.forEach((w) => $('winners').append(`🏆 ${w.label}: ${w.name}`, document.createElement('br')));
+  state.winners.forEach((w) => $('winners').append(`🏆 ${t('stage.' + w.stage)}: ${w.name}`, document.createElement('br')));
   if (card && state.gameId !== gameId) { gameId = state.gameId; loadMarks(); renderCard(); }
 }
 
@@ -144,6 +150,8 @@ $('joinBtn').onclick = () => {
 function start() {
   $('join').hidden = true; $('game').hidden = false; $('who').textContent = localStorage.getItem('name'); connect();
 }
+initI18n(); document.title = t('title.player');
+addEventListener('langchange', () => { document.title = t('title.player'); showJoinErr(); if (state) renderState(); });
 if (localStorage.getItem('name')) start();
 </script>
 </body>

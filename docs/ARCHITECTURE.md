@@ -58,6 +58,10 @@ Server to client:
 
 HTTP: `GET /` player page, `GET /admin` admin page, `GET /api/info` returns `{urls, tunnelUrl}`, `GET /api/qr?u=<join url>` returns a QR code as SVG (only for this server's own addresses).
 
+## Languages
+
+The server only sends language-neutral data (stage numbers, error codes). All text lives in `public/i18n.js` (`tr`, `en`) and is applied client-side via `data-i18n*` attributes and `t(key, vars)`. The language is stored in `localStorage` per device. The server console output is English.
+
 ## Security notes
 
 - Meant for trusted party use. State is in memory, there are no accounts.

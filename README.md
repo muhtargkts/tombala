@@ -9,14 +9,15 @@ Turkish **Tombala** for house parties. Guests open a web page on their phone and
 ## Contents
 
 1. [Quick start](#quick-start)
-2. [How to play](#how-to-play)
-3. [Connecting phones](#connecting-phones)
+2. [Language](#language-türkçe--english)
+3. [How to play](#how-to-play)
+4. [Connecting phones](#connecting-phones)
    - [Option A: same Wi-Fi](#option-a-same-wi-fi-default)
    - [Option B: internet via Cloudflare](#option-b-internet-via-cloudflare-tunnel)
-4. [Configuration](#configuration)
-5. [Troubleshooting](#troubleshooting)
-6. [Rules reference](#rules-reference)
-7. [Development](#development)
+5. [Configuration](#configuration)
+6. [Troubleshooting](#troubleshooting)
+7. [Rules reference](#rules-reference)
+8. [Development](#development)
 
 ## Quick start
 
@@ -47,6 +48,12 @@ Admin (open on the laptop):
 
 Stop the server with `Ctrl+C`.
 
+## Language (Türkçe / English)
+
+Both the player page and the admin page have a **TR | EN** switch (top right). The choice is saved per device, so the host can run the admin screen in Turkish while an English-speaking guest uses English on their phone. The first time, the language follows the browser language (Turkish if the browser is Turkish, otherwise English). Switching is instant and keeps the game running.
+
+To change a text or add a language, edit the dictionaries at the top of `public/i18n.js`. A test checks that every key exists in both languages.
+
 ## How to play
 
 **Host (laptop admin page)**
@@ -59,7 +66,7 @@ Stop the server with `Ctrl+C`.
 | Winners list | Who won Çinko 1, Çinko 2 and Tombala |
 | **Yeni Oyun** | Starts a new game and gives every player a fresh card |
 
-**Joining by QR code:** press **📱 Katıl (QR)** in the top bar (it pulses until the first number is drawn). A large QR code opens in a window, perfect for a TV or screen share. If there is also an internet link, tabs let you switch between 🌐 **İnternet** (the Cloudflare link) and 📶 **Aynı Wi-Fi** (the laptop's local address; one tab per network if the laptop has several). **Linki kopyala** copies the link to paste into a chat group. Close the window with ×, Esc, or a click outside. Tip: bookmark `/admin?key=…#qr` to open the window automatically.
+**Joining by QR code:** press **📱 Katıl (QR)** (English: **📱 Join (QR)**) in the top bar (it pulses until the first number is drawn). A large QR code opens in a window, perfect for a TV or screen share. If there is also an internet link, tabs let you switch between 🌐 **İnternet** (the Cloudflare link) and 📶 **Aynı Wi-Fi** (the laptop's local address; one tab per network if the laptop has several). **Linki kopyala** copies the link to paste into a chat group. Close the window with ×, Esc, or a click outside. Tip: bookmark `/admin?key=…#qr` to open the window automatically.
 
 If you started `cloudflared` yourself (or use a named tunnel / your own domain), the server does not know the link. Either paste it into the field at the bottom of that window, or start with `PUBLIC_URL=https://your-link npm start`. The tab appears right away.
 
@@ -178,6 +185,7 @@ npm start       # run the server
 | `src/server.js` | Entry point: config, startup messages |
 | `public/index.html` | Player page |
 | `public/admin.html` | Admin page (draw, board, join QR window) |
+| `public/i18n.js` | Turkish / English texts and language switch |
 | `public/roll.js` | Rolling-number animation shared by both pages |
 | `test/` | Tests for cards, game rules, server protocol and tunnel |
 

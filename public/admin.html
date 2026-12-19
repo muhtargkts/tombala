@@ -3,59 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tombala – Admin</title>
+<title data-i18n="title.admin">Tombala – Admin</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="admin">
 <header class="topbar">
   <div class="brand">🎱 Tombala</div>
-  <div class="topinfo"><span id="count">0 oyuncu</span> · <span id="stage"></span></div>
+  <div class="topinfo"><span id="count"></span> · <span id="stage"></span></div>
   <div class="topbtns">
-    <button id="joinBtn" class="join pulse">📱 Katıl (QR)</button>
-    <button id="reset" class="ghost">Yeni Oyun</button>
+    <div id="langswitch" class="langswitch"></div>
+    <button id="joinBtn" class="join pulse" data-i18n="a.joinQr"></button>
+    <button id="reset" class="ghost" data-i18n="a.newGame"></button>
   </div>
 </header>
 
 <div class="layout">
-<main class="stage">
+<section class="drawpanel">
   <div id="ball" class="ball">?</div>
   <div id="recent" class="recent"></div>
-  <button id="draw" class="drawbtn">Sayı Çek <small>(Space)</small></button>
+  <button id="draw" class="drawbtn"><span data-i18n="a.draw"></span> <small>(Space)</small></button>
   <div id="winners" class="winners"></div>
-  <div class="board" id="board"></div>
-</main>
+</section>
+<div class="board" id="board"></div>
 <aside class="side">
-  <h3>🏅 Sıralama</h3>
+  <h3 data-i18n="a.ranking"></h3>
   <div id="players" class="lb"></div>
-  <div class="muted small">İşaretlediği ve çekilmiş sayılara göre. ✋ = şu an çağırabilir. ✗ = çekilmemiş sayı işaretlemiş.</div>
+  <div class="muted small" data-i18n="a.rankHint"></div>
 </aside>
 </div>
 
 <div id="modal" class="modal" hidden>
-  <div class="modalbox" role="dialog" aria-modal="true" aria-label="Oyuna katıl">
-    <button id="mclose" class="close" aria-label="Kapat">×</button>
-    <h2>📱 Oyuna Katıl</h2>
-    <p class="muted">Telefonunla QR kodu okut, adını yaz ve kartını al.</p>
+  <div class="modalbox" role="dialog" aria-modal="true" data-i18n-aria="a.joinTitle">
+    <button id="mclose" class="close" data-i18n-aria="a.close">×</button>
+    <h2 data-i18n="a.joinTitle"></h2>
+    <p class="muted" data-i18n="a.scan"></p>
     <div id="tabs" class="tabs"></div>
-    <img id="mqr" alt="QR kod">
+    <img id="mqr" data-i18n-alt="a.qrAlt" alt="QR">
     <div id="murl" class="murl"></div>
-    <button id="mcopy" class="ghostdark">Linki kopyala</button>
+    <button id="mcopy" class="ghostdark" data-i18n="a.copy"></button>
     <div id="pubform" class="pubform">
-      <div class="muted">Cloudflare linkini kendin başlattıysan buraya yapıştır:</div>
+      <div class="muted" data-i18n="a.pasteHint"></div>
       <div class="pubrow">
         <input id="pubinput" placeholder="https://….trycloudflare.com">
-        <button id="pubbtn">Ekle</button>
+        <button id="pubbtn" data-i18n="a.add"></button>
       </div>
       <div id="puberr" class="puberr"></div>
     </div>
   </div>
 </div>
 
+<script src="/i18n.js"></script>
 <script src="/roll.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('key');
-let ws, shownLen = null, drawLock = false;
+let ws, shownLen = null, drawLock = false, lastState = null, lastPlayers = [], badUrl = false;
 
 /* ---------- board (built once) ---------- */
 $('board').append(...Array.from({ length: 90 }, (_, i) => {
@@ -81,14 +83,15 @@ function connect() {
   ws.onclose = () => setTimeout(connect, 1500);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'error' && m.error === 'bad-key') { document.body.innerHTML = '<p class="wrap">Geçersiz admin anahtarı. Konsoldaki bağlantıyı kullan.</p>'; ws.onclose = null; }
+    if (m.type === 'error' && m.error === 'bad-key') { document.body.innerHTML = '<p class="wrap">' + t('a.badKey') + '</p>'; ws.onclose = null; }
     if (m.type === 'state') render(m.state, m.players);
-    if (m.type === 'publicUrl') { $('puberr').textContent = ''; $('pubinput').value = ''; loadInfo(); }
-    if (m.type === 'error' && m.error === 'bad-url') $('puberr').textContent = 'Geçerli bir http(s) linki yaz.';
+    if (m.type === 'publicUrl') { badUrl = false; $('puberr').textContent = ''; $('pubinput').value = ''; loadInfo(); }
+    if (m.type === 'error' && m.error === 'bad-url') { badUrl = true; $('puberr').textContent = t('a.badUrl'); }
   };
 }
 
 function render(s, players) {
+  lastState = s; lastPlayers = players;
   const d = s.drawn;
   const ball = $('ball');
   // A single new number: roll the ball first, reveal it on the board only when it lands.
@@ -102,15 +105,15 @@ function render(s, players) {
   }
   shownLen = d.length;
 
-  $('stage').textContent = s.stage <= 3 ? 'Sıradaki: ' + s.stageLabel : 'Oyun bitti 🎉';
+  $('stage').textContent = s.stage <= 3 ? t('a.next', { stage: t('stage.' + s.stage) }) : t('a.over');
   $('draw').disabled = s.stage > 3 || d.length >= 90;
   document.body.classList.toggle('started', d.length > 0);
   $('joinBtn').classList.toggle('pulse', d.length === 0);
-  $('count').textContent = `${players.length} oyuncu`;
+  $('count').textContent = t('a.players', { n: players.length });
 
   const wEl = $('winners'); wEl.textContent = '';
   s.winners.forEach((w) => {
-    const row = document.createElement('div'); const b = document.createElement('b'); b.textContent = w.label;
+    const row = document.createElement('div'); const b = document.createElement('b'); b.textContent = t('stage.' + w.stage);
     row.append('🏆 ', b, ': ' + w.name); wEl.append(row);
   });
 
@@ -124,12 +127,12 @@ function render(s, players) {
     const fill = document.createElement('i'); fill.style.width = (e.marked / 15 * 100) + '%'; bar.append(fill);
     const st = document.createElement('span'); st.className = 'st';
     const ready = e.remaining === 0 && s.stage <= 3;
-    st.textContent = `${e.marked}/15` + (ready ? ' ✋' : s.stage <= 3 ? ` · ${e.remaining} kaldı` : '') + (e.wrong ? ` · ${e.wrong} ✗` : '');
-    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Oyuncuyu çıkar (ismini serbest bırakır)';
-    x.onclick = () => confirm(e.name + ' oyundan çıkarılsın mı?') && ws.send(JSON.stringify({ type: 'remove', id: byName.get(e.name) }));
+    st.textContent = `${e.marked}/15` + (ready ? ' ✋' : s.stage <= 3 ? ` · ${e.remaining} ${t('a.left')}` : '') + (e.wrong ? ` · ${e.wrong} ✗` : '');
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = t('a.removeTitle');
+    x.onclick = () => confirm(t('a.removeConfirm', { name: e.name })) && ws.send(JSON.stringify({ type: 'remove', id: byName.get(e.name) }));
     row.append(rk, nm, bar, st, x); pl.append(row);
   });
-  if (!s.leaderboard.length) pl.textContent = 'Henüz oyuncu yok.';
+  if (!s.leaderboard.length) pl.textContent = t('a.noPlayers');
 }
 
 /* ---------- controls ---------- */
@@ -139,7 +142,7 @@ function draw() {
   ws.send(JSON.stringify({ type: 'draw' }));
 }
 $('draw').onclick = draw;
-$('reset').onclick = () => confirm('Yeni oyun başlasın mı? Tüm kartlar yenilenir.') && ws.send(JSON.stringify({ type: 'reset' }));
+$('reset').onclick = () => confirm(t('a.resetConfirm')) && ws.send(JSON.stringify({ type: 'reset' }));
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') closeModal();
   else if (e.code === 'Space' && $('modal').hidden && e.target.tagName !== 'INPUT') { e.preventDefault(); draw(); }
@@ -153,9 +156,9 @@ $('joinBtn').onclick = openModal;
 $('mclose').onclick = closeModal;
 $('modal').onclick = (e) => { if (e.target === $('modal')) closeModal(); };
 $('mcopy').onclick = async () => {
-  try { await navigator.clipboard.writeText(chosen); $('mcopy').textContent = 'Kopyalandı ✓'; }
-  catch { $('mcopy').textContent = 'Kopyalanamadı, linki elle seç'; }
-  setTimeout(() => { $('mcopy').textContent = 'Linki kopyala'; }, 1500);
+  try { await navigator.clipboard.writeText(chosen); $('mcopy').textContent = t('a.copied'); }
+  catch { $('mcopy').textContent = t('a.copyFail'); }
+  setTimeout(() => { $('mcopy').textContent = t('a.copy'); }, 1500);
 };
 $('pubbtn').onclick = () => ws.send(JSON.stringify({ type: 'publicUrl', url: $('pubinput').value }));
 
@@ -165,7 +168,7 @@ function renderModal() {
   joinUrls.forEach((u) => {
     const b = document.createElement('button');
     b.className = 'tab' + (u === chosen ? ' sel' : '');
-    b.textContent = u === tunnelUrl ? '🌐 İnternet' : '📶 Aynı Wi-Fi' + (lans.length > 1 ? ' (' + u.replace(/^https?:\/\//, '').split(':')[0] + ')' : '');
+    b.textContent = u === tunnelUrl ? t('a.internet') : t('a.wifi') + (lans.length > 1 ? ' (' + u.replace(/^https?:\/\//, '').split(':')[0] + ')' : '');
     b.onclick = () => { chosen = u; renderModal(); };
     tabs.append(b);
   });
@@ -183,6 +186,13 @@ const loadInfo = () => fetch('/api/info').then((r) => r.json()).then((i) => {
   joinUrls = urls; tunnelUrl = i.tunnelUrl;
   if (tunnelAppeared || !urls.includes(chosen)) chosen = urls[0];
   renderModal();
+});
+initI18n(); document.title = t('title.admin');
+addEventListener('langchange', () => {
+  document.title = t('title.admin');
+  if (lastState) render(lastState, lastPlayers);
+  if (chosen) renderModal();
+  $('puberr').textContent = badUrl ? t('a.badUrl') : '';
 });
 loadInfo(); setInterval(loadInfo, 5000);
 if (location.hash === '#qr') openModal(); // handy: bookmark /admin?key=…#qr
