@@ -6,37 +6,69 @@
 <title>Tombala – Admin</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<div class="wrap" style="max-width:900px">
-  <div id="lobby" class="lobby">
-    <div id="qrs" class="qrs"></div>
-    <div class="lobbyinfo">
-      <h1>🎱 Tombala</h1>
-      <p>Telefonunla QR kodu okut, adını yaz ve kartını al.</p>
-      <p>Başlamadan önce istediğin kadar <b>kartı değiştirebilirsin</b>.</p>
-      <div class="muted" id="count"></div>
-      <div id="pubform" class="pubform">
-        <input id="pubinput" placeholder="Cloudflare / internet linkini yapıştır (https://…)">
+<body class="admin">
+<header class="topbar">
+  <div class="brand">🎱 Tombala</div>
+  <div class="topinfo"><span id="count">0 oyuncu</span> · <span id="stage"></span></div>
+  <div class="topbtns">
+    <button id="joinBtn" class="join pulse">📱 Katıl (QR)</button>
+    <button id="reset" class="ghost">Yeni Oyun</button>
+  </div>
+</header>
+
+<main class="stage">
+  <div id="ball" class="ball">?</div>
+  <div id="recent" class="recent"></div>
+  <button id="draw" class="drawbtn">Sayı Çek <small>(Space)</small></button>
+  <div id="winners" class="winners"></div>
+  <div class="board" id="board"></div>
+  <div id="players" class="players"></div>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modalbox" role="dialog" aria-modal="true" aria-label="Oyuna katıl">
+    <button id="mclose" class="close" aria-label="Kapat">×</button>
+    <h2>📱 Oyuna Katıl</h2>
+    <p class="muted">Telefonunla QR kodu okut, adını yaz ve kartını al.</p>
+    <div id="tabs" class="tabs"></div>
+    <img id="mqr" alt="QR kod">
+    <div id="murl" class="murl"></div>
+    <button id="mcopy" class="ghostdark">Linki kopyala</button>
+    <div id="pubform" class="pubform">
+      <div class="muted">Cloudflare linkini kendin başlattıysan buraya yapıştır:</div>
+      <div class="pubrow">
+        <input id="pubinput" placeholder="https://….trycloudflare.com">
         <button id="pubbtn">Ekle</button>
-        <div id="puberr" class="muted"></div>
       </div>
+      <div id="puberr" class="puberr"></div>
     </div>
   </div>
-  <div class="big" id="last" style="font-size:9rem">–</div>
-  <div class="muted" id="recent"></div>
-  <p style="text-align:center">
-    <button id="draw" style="font-size:1.5rem">Sayı Çek (Space)</button>
-    <button id="reset" style="background:#444;color:#fff">Yeni Oyun</button>
-  </p>
-  <div class="banner" id="stage"></div>
-  <div class="board" id="board"></div>
-  <p id="winners"></p>
-  <div id="players" class="players"></div>
 </div>
+
+<script src="/roll.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('key');
-let ws;
+let ws, shownLen = null, drawLock = false;
+
+/* ---------- board (built once) ---------- */
+$('board').append(...Array.from({ length: 90 }, (_, i) => {
+  const c = document.createElement('div'); c.className = 'cell'; c.textContent = i + 1; return c;
+}));
+const cells = [...$('board').children];
+
+function paint(d, fresh) {
+  cells.forEach((c, i) => {
+    const on = d.includes(i + 1);
+    c.classList.toggle('marked', on);
+    c.classList.remove('new');
+    if (on && fresh && d[d.length - 1] === i + 1) { void c.offsetWidth; c.classList.add('new'); }
+  });
+  const recent = $('recent'); recent.textContent = '';
+  d.slice(-9, -1).reverse().forEach((n) => { const s = document.createElement('span'); s.textContent = n; recent.append(s); });
+}
+
+/* ---------- websocket ---------- */
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws.onopen = () => ws.send(JSON.stringify({ type: 'admin', key }));
@@ -49,21 +81,33 @@ function connect() {
     if (m.type === 'error' && m.error === 'bad-url') $('puberr').textContent = 'Geçerli bir http(s) linki yaz.';
   };
 }
+
 function render(s, players) {
   const d = s.drawn;
-  $('last').textContent = d.length ? d[d.length - 1] : '–';
-  $('recent').textContent = d.slice(-8, -1).reverse().join('  ·  ');
+  const ball = $('ball');
+  // A single new number: roll the ball first, reveal it on the board only when it lands.
+  if (shownLen !== null && d.length === shownLen + 1) {
+    paint(d.slice(0, -1));
+    rollNumber(ball, d[d.length - 1], () => paint(d, true));
+  } else if (d.length !== shownLen) {
+    if (ball._rollTimer) { clearTimeout(ball._rollTimer); ball.classList.remove('rolling'); }
+    paint(d);
+    ball.textContent = d.length ? d[d.length - 1] : '?';
+  }
+  shownLen = d.length;
+
   $('stage').textContent = s.stage <= 3 ? 'Sıradaki: ' + s.stageLabel : 'Oyun bitti 🎉';
   $('draw').disabled = s.stage > 3 || d.length >= 90;
-  $('board').innerHTML = Array.from({ length: 90 }, (_, i) =>
-    `<div class="cell${d.includes(i + 1) ? ' marked' : ''}">${i + 1}</div>`).join('');
+  document.body.classList.toggle('started', d.length > 0);
+  $('joinBtn').classList.toggle('pulse', d.length === 0);
+  $('count').textContent = `${players.length} oyuncu`;
+
   const wEl = $('winners'); wEl.textContent = '';
   s.winners.forEach((w) => {
-    const b = document.createElement('b'); b.textContent = w.label;
-    wEl.append('🏆 ', b, ': ' + w.name, document.createElement('br'));
+    const row = document.createElement('div'); const b = document.createElement('b'); b.textContent = w.label;
+    row.append('🏆 ', b, ': ' + w.name); wEl.append(row);
   });
-  document.body.classList.toggle('started', d.length > 0);
-  $('count').textContent = `${players.length} oyuncu katıldı`;
+
   const pl = $('players'); pl.textContent = '';
   players.forEach((p) => {
     const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = p.name;
@@ -72,31 +116,61 @@ function render(s, players) {
     chip.append(x); pl.append(chip);
   });
 }
-$('pubbtn').onclick = () => ws.send(JSON.stringify({ type: 'publicUrl', url: $('pubinput').value }));
-$('draw').onclick = () => ws.send(JSON.stringify({ type: 'draw' }));
+
+/* ---------- controls ---------- */
+function draw() {
+  if (drawLock || $('draw').disabled) return;
+  drawLock = true; setTimeout(() => { drawLock = false; }, 1500); // let the roll finish before the next draw
+  ws.send(JSON.stringify({ type: 'draw' }));
+}
+$('draw').onclick = draw;
 $('reset').onclick = () => confirm('Yeni oyun başlasın mı? Tüm kartlar yenilenir.') && ws.send(JSON.stringify({ type: 'reset' }));
-addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('draw').click(); } });
-let joinUrls = [], tunnelUrl = null;
-function showQrs() {
-  const box = $('qrs'); box.textContent = '';
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') closeModal();
+  else if (e.code === 'Space' && $('modal').hidden && e.target.tagName !== 'INPUT') { e.preventDefault(); draw(); }
+});
+
+/* ---------- join modal ---------- */
+let joinUrls = [], tunnelUrl = null, chosen = null;
+const openModal = () => { $('modal').hidden = false; };
+const closeModal = () => { $('modal').hidden = true; };
+$('joinBtn').onclick = openModal;
+$('mclose').onclick = closeModal;
+$('modal').onclick = (e) => { if (e.target === $('modal')) closeModal(); };
+$('mcopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(chosen); $('mcopy').textContent = 'Kopyalandı ✓'; }
+  catch { $('mcopy').textContent = 'Kopyalanamadı, linki elle seç'; }
+  setTimeout(() => { $('mcopy').textContent = 'Linki kopyala'; }, 1500);
+};
+$('pubbtn').onclick = () => ws.send(JSON.stringify({ type: 'publicUrl', url: $('pubinput').value }));
+
+function renderModal() {
+  const tabs = $('tabs'); tabs.textContent = '';
+  const lans = joinUrls.filter((u) => u !== tunnelUrl);
   joinUrls.forEach((u) => {
-    const card = document.createElement('div'); card.className = 'qrbox';
-    const label = document.createElement('div'); label.className = 'qrlabel';
-    label.textContent = u === tunnelUrl ? '🌐 İnternet' : '📶 Aynı Wi-Fi';
-    const img = document.createElement('img'); img.alt = 'QR ' + u; img.src = '/api/qr?u=' + encodeURIComponent(u);
-    const link = document.createElement('div'); link.className = 'urls'; link.textContent = u.replace(/^https?:\/\//, '');
-    card.append(label, img, link); box.append(card);
+    const b = document.createElement('button');
+    b.className = 'tab' + (u === chosen ? ' sel' : '');
+    b.textContent = u === tunnelUrl ? '🌐 İnternet' : '📶 Aynı Wi-Fi' + (lans.length > 1 ? ' (' + u.replace(/^https?:\/\//, '').split(':')[0] + ')' : '');
+    b.onclick = () => { chosen = u; renderModal(); };
+    tabs.append(b);
   });
+  tabs.hidden = joinUrls.length < 2;
+  $('mqr').src = '/api/qr?u=' + encodeURIComponent(chosen);
+  $('murl').textContent = chosen.replace(/^https?:\/\//, '');
   $('pubform').hidden = !!tunnelUrl;
 }
+
 const loadInfo = () => fetch('/api/info').then((r) => r.json()).then((i) => {
   const urls = [i.tunnelUrl, ...i.urls].filter(Boolean);
   if (!urls.length) urls.push(location.origin);
   if (urls.join() === joinUrls.join() && i.tunnelUrl === tunnelUrl) return;
+  const tunnelAppeared = i.tunnelUrl && i.tunnelUrl !== tunnelUrl;
   joinUrls = urls; tunnelUrl = i.tunnelUrl;
-  showQrs();
+  if (tunnelAppeared || !urls.includes(chosen)) chosen = urls[0];
+  renderModal();
 });
 loadInfo(); setInterval(loadInfo, 5000);
+if (location.hash === '#qr') openModal(); // handy: bookmark /admin?key=…#qr
 connect();
 </script>
 </body>

@@ -26,12 +26,13 @@
     <div id="winners" class="muted"></div>
   </div>
 </div>
+<script src="/roll.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let playerId = localStorage.getItem('playerId');
 if (!playerId) { playerId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2); localStorage.setItem('playerId', playerId); }
 
-let ws, card = null, gameId = null, state = null, marks = new Set();
+let ws, card = null, gameId = null, state = null, marks = new Set(), shownLen = null;
 $('name').value = localStorage.getItem('name') || '';
 
 const loadMarks = () => { marks = new Set(JSON.parse(localStorage.getItem('marks:' + gameId) || '[]')); };
@@ -85,10 +86,21 @@ function renderCard() {
   }));
 }
 
+function paintRecent(list) { $('recent').textContent = list.reverse().join('  ·  '); }
+
 function renderState() {
   const d = state.drawn;
-  $('last').textContent = d.length ? d[d.length - 1] : '–';
-  $('recent').textContent = d.slice(-6, -1).reverse().join('  ·  ');
+  const last = $('last');
+  if (shownLen !== null && d.length === shownLen + 1) {
+    // one new number: roll it, then reveal (and buzz the phone)
+    paintRecent(d.slice(-6, -2));
+    rollNumber(last, d[d.length - 1], () => { paintRecent(d.slice(-6, -1)); if (navigator.vibrate) navigator.vibrate(120); });
+  } else if (shownLen !== d.length) {
+    if (last._rollTimer) { clearTimeout(last._rollTimer); last.classList.remove('rolling'); }
+    last.textContent = d.length ? d[d.length - 1] : '–';
+    paintRecent(d.slice(-6, -1));
+  }
+  shownLen = d.length;
   const open = state.stage <= 3;
   $('claim').textContent = open ? state.stageLabel + '!' : 'Oyun bitti';
   $('claim').disabled = !open;

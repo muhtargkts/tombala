@@ -59,11 +59,13 @@ Stop the server with `Ctrl+C`.
 | Winners list | Who won Çinko 1, Çinko 2 and Tombala |
 | **Yeni Oyun** | Starts a new game and gives every player a fresh card |
 
-**Lobby screen:** before the first number is drawn, the admin page shows a big **QR code**. Put the laptop on a TV (or share the screen) and guests just scan it to join. The lobby shows **two QR codes side by side**: 🌐 **İnternet** (the Cloudflare link, when there is one) and 📶 **Aynı Wi-Fi** (the laptop's local address; one per network if the laptop has several). Guests on the Wi-Fi can use either, everyone else uses the internet one. After the first draw, only the first QR remains, as a small corner badge.
+**Joining by QR code:** press **📱 Katıl (QR)** in the top bar (it pulses until the first number is drawn). A large QR code opens in a window, perfect for a TV or screen share. If there is also an internet link, tabs let you switch between 🌐 **İnternet** (the Cloudflare link) and 📶 **Aynı Wi-Fi** (the laptop's local address; one tab per network if the laptop has several). **Linki kopyala** copies the link to paste into a chat group. Close the window with ×, Esc, or a click outside. Tip: bookmark `/admin?key=…#qr` to open the window automatically.
 
-If you started `cloudflared` yourself (or use a named tunnel / your own domain), the server does not know the link. Either paste it into the field on the admin lobby ("Cloudflare / internet linkini yapıştır"), or start with `PUBLIC_URL=https://your-link npm start`. The QR appears right away.
+If you started `cloudflared` yourself (or use a named tunnel / your own domain), the server does not know the link. Either paste it into the field at the bottom of that window, or start with `PUBLIC_URL=https://your-link npm start`. The tab appears right away.
 
-Under the lobby you see everyone who joined. Click **×** next to a name to remove that player (see "One card per person" below).
+**Drawing:** each draw plays a short rolling-ball animation. The number lands after about a second and is only then marked on the board, so nobody sees it early on a shared screen. Phones play the same animation and vibrate briefly when the number lands (if the phone supports it). Animations are skipped for people who enabled "reduce motion" on their device.
+
+Before the game starts, the joined players are listed under the board. Click **×** next to a name to remove that player (see "One card per person" below).
 
 Announce each number out loud as well, as in the real game.
 
@@ -145,7 +147,7 @@ Limits: up to 200 players, names up to 24 characters, one card per name.
 | Port already in use | Use another port: `PORT=3001 npm start` |
 | A player lost their card (new phone, cleared browser data) | They will see "this name is taken". The host clicks **×** next to their name on the admin page, then they join again and get a new card (only sensible before numbers are drawn) |
 | Only the Wi-Fi QR code is shown, no internet one | The server only knows tunnels it started itself. Use `npm run start:tunnel`, or paste your Cloudflare link into the admin lobby, or set `PUBLIC_URL` |
-| Wi-Fi QR code shows the wrong address | The laptop has several network addresses; pick the QR whose address matches your Wi-Fi (usually `192.168.x.x`) |
+| Wi-Fi QR code shows the wrong address | The laptop has several network addresses; pick the tab whose address matches your Wi-Fi (usually `192.168.x.x`) |
 
 ## Rules reference
 
@@ -173,7 +175,8 @@ npm start       # run the server
 | `src/tunnel.js` | Starts `cloudflared` and reads the public URL |
 | `src/server.js` | Entry point: config, startup messages |
 | `public/index.html` | Player page |
-| `public/admin.html` | Admin page |
+| `public/admin.html` | Admin page (draw, board, join QR window) |
+| `public/roll.js` | Rolling-number animation shared by both pages |
 | `test/` | Tests for cards, game rules, server protocol and tunnel |
 
 More detail on how the pieces talk to each other is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
