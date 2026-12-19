@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Tombala</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div id="join">
+    <h1>🎱 Tombala</h1>
+    <p>Adını yaz ve kartını al:</p>
+    <input id="name" maxlength="24" placeholder="Adın" autocomplete="off">
+    <p><button id="joinBtn" style="width:100%">Katıl</button></p>
+  </div>
+  <div id="game" hidden>
+    <div class="muted" id="who"></div>
+    <div class="big" id="last">–</div>
+    <div class="muted" id="recent"></div>
+    <div id="banner" class="banner" hidden></div>
+    <div class="card" id="card"></div>
+    <p><button id="claim" style="width:100%"></button></p>
+    <div id="winners" class="muted"></div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let playerId = localStorage.getItem('playerId');
+if (!playerId) { playerId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2); localStorage.setItem('playerId', playerId); }
+
+let ws, card = null, gameId = null, state = null, marks = new Set();
+$('name').value = localStorage.getItem('name') || '';
+
+const loadMarks = () => { marks = new Set(JSON.parse(localStorage.getItem('marks:' + gameId) || '[]')); };
+const saveMarks = () => localStorage.setItem('marks:' + gameId, JSON.stringify([...marks]));
+
+function banner(text, cls) {
+  const b = $('banner'); b.textContent = text; b.className = 'banner ' + (cls || ''); b.hidden = !text;
+  if (text) setTimeout(() => { if (b.textContent === text) b.hidden = true; }, 4000);
+}
+
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', id: playerId, name: localStorage.getItem('name') }));
+  ws.onclose = () => setTimeout(connect, 1500); // auto-reconnect keeps the same card
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'card') { card = m.card; gameId = m.gameId; loadMarks(); renderCard(); }
+    else if (m.type === 'state') { state = m.state; renderState(); }
+    else if (m.type === 'claimResult') {
+      if (m.ok) banner('🎉 ' + m.win.label + ' senin!', 'ok');
+      else banner(m.reason === 'invalid' ? 'Henüz tamamlanmadı! Yanlış çağrı.' : 'Şu an talep edilemez.', 'err');
+    }
+  };
+}
+
+function renderCard() {
+  const el = $('card'); el.innerHTML = '';
+  card.forEach((row) => row.forEach((n) => {
+    const c = document.createElement('div');
+    c.className = 'cell' + (n === null ? ' empty' : ' num' + (marks.has(n) ? ' marked' : ''));
+    if (n !== null) {
+      c.textContent = n;
+      c.onclick = () => { marks.has(n) ? marks.delete(n) : marks.add(n); saveMarks(); renderCard(); };
+    }
+    el.appendChild(c);
+  }));
+}
+
+function renderState() {
+  const d = state.drawn;
+  $('last').textContent = d.length ? d[d.length - 1] : '–';
+  $('recent').textContent = d.slice(-6, -1).reverse().join('  ·  ');
+  const open = state.stage <= 3;
+  $('claim').textContent = open ? state.stageLabel + '!' : 'Oyun bitti';
+  $('claim').disabled = !open;
+  $('winners').innerHTML = state.winners.map((w) => `🏆 ${w.label}: ${w.name}`).join('<br>');
+  if (card && state.gameId !== gameId) { gameId = state.gameId; loadMarks(); renderCard(); }
+}
+
+$('claim').onclick = () => ws.send(JSON.stringify({ type: 'claim' }));
+$('joinBtn').onclick = () => {
+  const name = $('name').value.trim(); if (!name) return;
+  localStorage.setItem('name', name); start();
+};
+function start() {
+  $('join').hidden = true; $('game').hidden = false; $('who').textContent = localStorage.getItem('name'); connect();
+}
+if (localStorage.getItem('name')) start();
+</script>
+</body>
+</html>
