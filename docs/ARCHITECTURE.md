@@ -38,6 +38,7 @@ Client to server:
 | `{type:"remove", id}` | admin | Remove a player and free their name |
 | `{type:"admin", key}` | admin | Authenticates as admin. 5 wrong keys close the connection |
 | `{type:"draw"}` | admin | Draw a number |
+| `{type:"publicUrl", url}` | admin | Set (or clear with empty `url`) the internet link shown as a QR. Only the origin of an http(s) URL is kept. Replies `{type:"publicUrl", url}` or `bad-url` |
 | `{type:"reset"}` | admin | Start a new game |
 
 Server to client:

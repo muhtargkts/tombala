@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const WebSocket = require('ws');
-const { createApp, MAX_PLAYERS } = require('../src/app');
+const { createApp, normalizePublicUrl, MAX_PLAYERS } = require('../src/app');
 const { completedRows } = require('../src/card');
 
 const KEY = 'secret-key';
@@ -290,4 +290,38 @@ test('/api/qr returns an SVG only for this server\'s own join links', async () =
   const bad = await fetch(`http://localhost:${s.port}/api/qr?u=${encodeURIComponent('https://evil.example')}`);
   assert.strictEqual(bad.status, 400);
   await s.close();
+});
+
+test('normalizePublicUrl accepts http(s) origins only', () => {
+  assert.strictEqual(normalizePublicUrl(' https://a-b.trycloudflare.com/some/path?x=1 '), 'https://a-b.trycloudflare.com');
+  assert.strictEqual(normalizePublicUrl('javascript:alert(1)'), null);
+  assert.strictEqual(normalizePublicUrl('not a url'), null);
+  assert.strictEqual(normalizePublicUrl('ftp://x.com'), null);
+});
+
+test('admin can set the public (Cloudflare) URL manually; it then appears in /api/info and gets a QR', async () => {
+  const s = await setup();
+  const a = await admin(s.port);
+  a.send({ type: 'publicUrl', url: 'https://my-own.trycloudflare.com/' });
+  assert.strictEqual((await a.type('publicUrl')).url, 'https://my-own.trycloudflare.com');
+  const info = await (await fetch(`http://localhost:${s.port}/api/info`)).json();
+  assert.strictEqual(info.tunnelUrl, 'https://my-own.trycloudflare.com');
+  assert.strictEqual((await fetch(`http://localhost:${s.port}/api/qr?u=${encodeURIComponent(info.tunnelUrl)}`)).status, 200);
+  a.send({ type: 'publicUrl', url: 'javascript:alert(1)' });
+  assert.strictEqual((await a.type('error')).error, 'bad-url');
+  assert.strictEqual(s.state.tunnelUrl, 'https://my-own.trycloudflare.com');
+  await s.close();
+});
+
+test('players cannot set the public URL; PUBLIC_URL option is used at startup', async () => {
+  const ctx = createApp({ adminKey: KEY, publicUrl: 'https://preset.example.com/x' });
+  assert.strictEqual(ctx.state.tunnelUrl, 'https://preset.example.com');
+  await new Promise((r) => ctx.server.listen(0, r));
+  const port = ctx.server.address().port;
+  const p = await join(port, 'p1', 'Ayse');
+  p.send({ type: 'publicUrl', url: 'https://evil.example.com' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.strictEqual(ctx.state.tunnelUrl, 'https://preset.example.com');
+  for (const c of ctx.wss.clients) c.terminate();
+  await new Promise((r) => ctx.server.close(r));
 });

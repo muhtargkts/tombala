@@ -9,15 +9,17 @@
 <body>
 <div class="wrap" style="max-width:900px">
   <div id="lobby" class="lobby">
-    <div class="qrbox">
-      <img id="qr" alt="QR" width="320" height="320">
-      <div id="urls" class="urls"></div>
-    </div>
+    <div id="qrs" class="qrs"></div>
     <div class="lobbyinfo">
       <h1>🎱 Tombala</h1>
       <p>Telefonunla QR kodu okut, adını yaz ve kartını al.</p>
       <p>Başlamadan önce istediğin kadar <b>kartı değiştirebilirsin</b>.</p>
       <div class="muted" id="count"></div>
+      <div id="pubform" class="pubform">
+        <input id="pubinput" placeholder="Cloudflare / internet linkini yapıştır (https://…)">
+        <button id="pubbtn">Ekle</button>
+        <div id="puberr" class="muted"></div>
+      </div>
     </div>
   </div>
   <div class="big" id="last" style="font-size:9rem">–</div>
@@ -41,8 +43,10 @@ function connect() {
   ws.onclose = () => setTimeout(connect, 1500);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'error') { document.body.innerHTML = '<p class="wrap">Geçersiz admin anahtarı. Konsoldaki bağlantıyı kullan.</p>'; ws.onclose = null; }
+    if (m.type === 'error' && m.error === 'bad-key') { document.body.innerHTML = '<p class="wrap">Geçersiz admin anahtarı. Konsoldaki bağlantıyı kullan.</p>'; ws.onclose = null; }
     if (m.type === 'state') render(m.state, m.players);
+    if (m.type === 'publicUrl') { $('puberr').textContent = ''; $('pubinput').value = ''; loadInfo(); }
+    if (m.type === 'error' && m.error === 'bad-url') $('puberr').textContent = 'Geçerli bir http(s) linki yaz.';
   };
 }
 function render(s, players) {
@@ -68,29 +72,29 @@ function render(s, players) {
     chip.append(x); pl.append(chip);
   });
 }
+$('pubbtn').onclick = () => ws.send(JSON.stringify({ type: 'publicUrl', url: $('pubinput').value }));
 $('draw').onclick = () => ws.send(JSON.stringify({ type: 'draw' }));
 $('reset').onclick = () => confirm('Yeni oyun başlasın mı? Tüm kartlar yenilenir.') && ws.send(JSON.stringify({ type: 'reset' }));
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('draw').click(); } });
-let joinUrls = [], chosen = null;
-function showQr() {
-  if (!chosen) return;
-  $('qr').src = '/api/qr?u=' + encodeURIComponent(chosen);
-  const box = $('urls'); box.textContent = '';
+let joinUrls = [], tunnelUrl = null;
+function showQrs() {
+  const box = $('qrs'); box.textContent = '';
   joinUrls.forEach((u) => {
-    const b = document.createElement('button');
-    b.textContent = u.replace(/^https?:\/\//, '') + (u === joinUrls[0] && u.includes('trycloudflare') ? ' (internet)' : '');
-    b.className = 'urlbtn' + (u === chosen ? ' sel' : '');
-    b.onclick = () => { chosen = u; showQr(); };
-    box.append(b);
+    const card = document.createElement('div'); card.className = 'qrbox';
+    const label = document.createElement('div'); label.className = 'qrlabel';
+    label.textContent = u === tunnelUrl ? '🌐 İnternet' : '📶 Aynı Wi-Fi';
+    const img = document.createElement('img'); img.alt = 'QR ' + u; img.src = '/api/qr?u=' + encodeURIComponent(u);
+    const link = document.createElement('div'); link.className = 'urls'; link.textContent = u.replace(/^https?:\/\//, '');
+    card.append(label, img, link); box.append(card);
   });
+  $('pubform').hidden = !!tunnelUrl;
 }
 const loadInfo = () => fetch('/api/info').then((r) => r.json()).then((i) => {
   const urls = [i.tunnelUrl, ...i.urls].filter(Boolean);
   if (!urls.length) urls.push(location.origin);
-  if (urls.join() === joinUrls.join()) return;
-  joinUrls = urls;
-  if (!urls.includes(chosen)) chosen = urls[0];
-  showQr();
+  if (urls.join() === joinUrls.join() && i.tunnelUrl === tunnelUrl) return;
+  joinUrls = urls; tunnelUrl = i.tunnelUrl;
+  showQrs();
 });
 loadInfo(); setInterval(loadInfo, 5000);
 connect();
