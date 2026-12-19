@@ -42,7 +42,7 @@ Admin (open on the laptop):
 ```
 
 1. Open the **Admin** link in the laptop's browser (keep the whole link, the `key` is your password).
-2. Give guests the **Players** link (or the internet link, see below). They type a name and get a card.
+2. Guests scan the **QR code** on the admin screen (or open the Players link). They type a name and get a card.
 3. Press **Sayı Çek** (or the Space bar) to draw a number.
 
 Stop the server with `Ctrl+C`.
@@ -59,14 +59,21 @@ Stop the server with `Ctrl+C`.
 | Winners list | Who won Çinko 1, Çinko 2 and Tombala |
 | **Yeni Oyun** | Starts a new game and gives every player a fresh card |
 
-Announce each number out loud as well, as in the real game. The admin page also lists every join link, so you can find them again.
+**Lobby screen:** before the first number is drawn, the admin page shows a big **QR code**. Put the laptop on a TV (or share the screen) and guests just scan it to join. If the laptop has several addresses (internet link and Wi-Fi), click the one you want under the QR code. The internet link is selected first when the tunnel is on. After the first draw, the QR shrinks to a small corner badge.
+
+Under the lobby you see everyone who joined. Click **×** next to a name to remove that player (see "One card per person" below).
+
+Announce each number out loud as well, as in the real game.
 
 **Players (phones)**
 
-1. Open the link, type your name, tap **Katıl**. You get a card.
-2. When a number is called, tap it on your card to mark it. Tap again to unmark.
-3. When you complete the required rows, press the big button at the bottom (**Çinko 1!**, **Çinko 2!** or **Tombala!**).
-4. The server checks your claim against the numbers that were really drawn. A wrong claim shows an error and the game continues. A correct claim wins the prize.
+1. Scan the QR code (or open the link), type your name, tap **Katıl**. You get a card.
+2. Don't like your card? Tap **🔄 Kartı değiştir** for a new one. You can do this as often as you like **until the first number is drawn**. After that, the button disappears and the card is final.
+3. When a number is called, tap it on your card to mark it. Tap again to unmark.
+4. When you complete the required rows, press the big button at the bottom (**Çinko 1!**, **Çinko 2!** or **Tombala!**).
+5. The server checks your claim against the numbers that were really drawn. A wrong claim shows an error and the game continues. A correct claim wins the prize.
+
+**One card per person.** Every player has exactly one card; changing the card replaces it, it never adds a second one. Names are unique (case and extra spaces ignored), so nobody can join twice from a second phone or a private tab with the same name. If someone really needs to come back from a new device or after clearing their browser data, the host removes the old entry with **×** on the admin page and the name is free again.
 
 Your card is saved on your phone. If you refresh the page, lock the phone or lose Wi-Fi for a moment, you reconnect with **the same card**. Use the same phone and browser to get it back.
 
@@ -119,7 +126,7 @@ Example: `PORT=8080 ADMIN_KEY=mysecret npm run start:tunnel`
 
 Game state lives in memory only. Restarting the server starts a fresh game and players have to rejoin (their old card is not kept).
 
-Limits: up to 200 players, names up to 24 characters.
+Limits: up to 200 players, names up to 24 characters, one card per name.
 
 ## Troubleshooting
 
@@ -133,7 +140,8 @@ Limits: up to 200 players, names up to 24 characters.
 | Tunnel link does not load | Wait 10-20 seconds after it appears, or restart the tunnel |
 | "Geçersiz admin anahtarı" | You opened `/admin` without the `?key=...` part. Use the full link from the console |
 | Port already in use | Use another port: `PORT=3001 npm start` |
-| A player lost their card | They must use the same browser and phone. Clearing browser data loses the card; they can join again with a new name to get a new one |
+| A player lost their card (new phone, cleared browser data) | They will see "this name is taken". The host clicks **×** next to their name on the admin page, then they join again and get a new card (only sensible before numbers are drawn) |
+| QR code shows the wrong address | Click another address under the QR code. Make sure the laptop is on the same Wi-Fi as the phones |
 
 ## Rules reference
 

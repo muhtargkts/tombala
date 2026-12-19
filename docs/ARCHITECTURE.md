@@ -16,6 +16,10 @@ laptop (admin.html) ──┘                        │
 - A valid claim records a winner and advances the stage. The first valid claim processed wins.
 - `reset()` creates a new `gameId`, clears draws and winners, and regenerates every known player's card.
 
+## One card per person
+
+The card belongs to the player id (random, kept in the phone's localStorage) and is stored on the server. Regenerating replaces it. Names are normalised (trim, collapse spaces, Turkish-aware lowercase) and must be unique, which stops a second device or private tab from getting a second card under the same name. A game is "started" after the first draw; regeneration is only allowed before that. This is a party-level guard, not identity verification: someone can still join with a different name on a second phone, and the host can see the roster.
+
 ## Cards (`src/card.js`)
 
 Each of the 3 rows picks 5 of the 9 columns at random. Layouts where a column is empty are rejected and retried. Each column draws its numbers from its decade and sorts them top to bottom.
@@ -30,6 +34,8 @@ Client to server:
 | --- | --- | --- |
 | `{type:"join", id, name}` | player | Registers or reconnects a player (`id` is a random id kept in the phone's localStorage) |
 | `{type:"claim"}` | player | Claim the current stage |
+| `{type:"regenerate"}` | player | Replace own card with a new one. Refused after the first draw |
+| `{type:"remove", id}` | admin | Remove a player and free their name |
 | `{type:"admin", key}` | admin | Authenticates as admin. 5 wrong keys close the connection |
 | `{type:"draw"}` | admin | Draw a number |
 | `{type:"reset"}` | admin | Start a new game |
@@ -38,12 +44,13 @@ Server to client:
 
 | Message | To | Meaning |
 | --- | --- | --- |
-| `{type:"card", card, gameId}` | player | The player's card (on join and after a reset) |
-| `{type:"state", state}` | everyone | `{gameId, drawn[], stage, stageLabel, winners[], playerCount}`. Admins also get `players[]` |
+| `{type:"card", card, gameId, regenerated?}` | player | The player's card (on join, regenerate and reset) |
+| `{type:"removed"}` | player | The admin removed you; go back to the join form |
+| `{type:"state", state}` | everyone | `{gameId, drawn[], stage, stageLabel, winners[], playerCount}`. Admins also get `players[]` (`{id, name}`) |
 | `{type:"claimResult", ok, win?, reason?}` | claimant | Result of a claim. Reasons: `invalid`, `game-over`, `unknown-player` |
-| `{type:"error", error}` | sender | `name-required`, `game-full`, `bad-key` |
+| `{type:"error", error}` | sender | `name-required`, `name-taken`, `game-full`, `game-started`, `bad-key` |
 
-HTTP: `GET /` player page, `GET /admin` admin page, `GET /api/info` returns `{urls, tunnelUrl}`.
+HTTP: `GET /` player page, `GET /admin` admin page, `GET /api/info` returns `{urls, tunnelUrl}`, `GET /api/qr?u=<join url>` returns a QR code as SVG (only for this server's own addresses).
 
 ## Security notes
 

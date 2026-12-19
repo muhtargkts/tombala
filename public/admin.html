@@ -8,7 +8,18 @@
 </head>
 <body>
 <div class="wrap" style="max-width:900px">
-  <div class="muted" id="join"></div>
+  <div id="lobby" class="lobby">
+    <div class="qrbox">
+      <img id="qr" alt="QR" width="320" height="320">
+      <div id="urls" class="urls"></div>
+    </div>
+    <div class="lobbyinfo">
+      <h1>🎱 Tombala</h1>
+      <p>Telefonunla QR kodu okut, adını yaz ve kartını al.</p>
+      <p>Başlamadan önce istediğin kadar <b>kartı değiştirebilirsin</b>.</p>
+      <div class="muted" id="count"></div>
+    </div>
+  </div>
   <div class="big" id="last" style="font-size:9rem">–</div>
   <div class="muted" id="recent"></div>
   <p style="text-align:center">
@@ -18,7 +29,7 @@
   <div class="banner" id="stage"></div>
   <div class="board" id="board"></div>
   <p id="winners"></p>
-  <p class="muted" id="players"></p>
+  <div id="players" class="players"></div>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -47,12 +58,40 @@ function render(s, players) {
     const b = document.createElement('b'); b.textContent = w.label;
     wEl.append('🏆 ', b, ': ' + w.name, document.createElement('br'));
   });
-  $('players').textContent = `${players.length} oyuncu: ${players.join(', ')}`;
+  document.body.classList.toggle('started', d.length > 0);
+  $('count').textContent = `${players.length} oyuncu katıldı`;
+  const pl = $('players'); pl.textContent = '';
+  players.forEach((p) => {
+    const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = p.name;
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Oyuncuyu çıkar (ismini serbest bırakır)';
+    x.onclick = () => confirm(p.name + ' oyundan çıkarılsın mı?') && ws.send(JSON.stringify({ type: 'remove', id: p.id }));
+    chip.append(x); pl.append(chip);
+  });
 }
 $('draw').onclick = () => ws.send(JSON.stringify({ type: 'draw' }));
 $('reset').onclick = () => confirm('Yeni oyun başlasın mı? Tüm kartlar yenilenir.') && ws.send(JSON.stringify({ type: 'reset' }));
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('draw').click(); } });
-const loadInfo = () => fetch('/api/info').then((r) => r.json()).then((i) => { $('join').textContent = 'Oyuncular: ' + [i.tunnelUrl, ...i.urls].filter(Boolean).join('  |  '); });
+let joinUrls = [], chosen = null;
+function showQr() {
+  if (!chosen) return;
+  $('qr').src = '/api/qr?u=' + encodeURIComponent(chosen);
+  const box = $('urls'); box.textContent = '';
+  joinUrls.forEach((u) => {
+    const b = document.createElement('button');
+    b.textContent = u.replace(/^https?:\/\//, '') + (u === joinUrls[0] && u.includes('trycloudflare') ? ' (internet)' : '');
+    b.className = 'urlbtn' + (u === chosen ? ' sel' : '');
+    b.onclick = () => { chosen = u; showQr(); };
+    box.append(b);
+  });
+}
+const loadInfo = () => fetch('/api/info').then((r) => r.json()).then((i) => {
+  const urls = [i.tunnelUrl, ...i.urls].filter(Boolean);
+  if (!urls.length) urls.push(location.origin);
+  if (urls.join() === joinUrls.join()) return;
+  joinUrls = urls;
+  if (!urls.includes(chosen)) chosen = urls[0];
+  showQr();
+});
 loadInfo(); setInterval(loadInfo, 5000);
 connect();
 </script>

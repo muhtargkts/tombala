@@ -17,3 +17,20 @@ input { font: inherit; padding: 14px; border-radius: 12px; border: 0; width: 100
 .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
 .board .cell { aspect-ratio: 1.2; background: #22305a; color: #8c97b8; cursor: default; }
 .board .cell.marked { background: #fca311; color: #14213d; }
+
+.lobby { display: flex; gap: 32px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+.qrbox { background: #fff; color: #14213d; padding: 12px; border-radius: 16px; text-align: center; }
+.qrbox img { display: block; width: min(60vw, 420px); height: auto; }
+.lobbyinfo { max-width: 360px; }
+.lobbyinfo h1 { font-size: 3rem; margin: 0 0 8px; }
+.urls { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.urlbtn { padding: 6px 10px; font-size: .85rem; background: #eee; color: #14213d; border-radius: 8px; }
+.urlbtn.sel { background: #fca311; }
+.players { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.chip { background: #22305a; padding: 6px 6px 6px 12px; border-radius: 99px; }
+.chip .x { padding: 0 8px; margin-left: 4px; background: transparent; color: #fff; opacity: .6; }
+/* once the game has started the QR shrinks to a corner badge */
+body.started .lobby { justify-content: flex-start; margin-bottom: 0; }
+body.started .qrbox img { width: 110px; }
+body.started .lobbyinfo, body.started .urls { display: none; }
+body.started .players { display: none; }

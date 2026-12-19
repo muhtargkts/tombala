@@ -117,7 +117,7 @@ test('admin draw is broadcast to players and admin', async () => {
   const ps = await p.next((m) => m.type === 'state' && m.state.drawn.length === 1);
   const as = await a.next((m) => m.type === 'state' && m.state.drawn.length === 1);
   assert.deepStrictEqual(ps.state.drawn, as.state.drawn);
-  assert.deepStrictEqual(as.players, ['Ayse']);
+  assert.deepStrictEqual(as.players, [{ id: 'p1', name: 'Ayse' }]);
   assert.strictEqual(ps.players, undefined); // players do not get the roster
   await s.close();
 });
@@ -215,5 +215,79 @@ test('/api/info exposes LAN urls and tunnel url; admin page is served', async ()
   assert.ok(Array.isArray(info.urls));
   assert.strictEqual((await fetch(`http://localhost:${s.port}/admin`)).status, 200);
   assert.strictEqual((await fetch(`http://localhost:${s.port}/`)).status, 200);
+  await s.close();
+});
+
+test('one person, one card: a second device cannot take a name that is already in use', async () => {
+  const s = await setup();
+  await join(s.port, 'phone-1', 'Ayse');
+  const other = client(s.port);
+  await other.open();
+  other.send({ type: 'join', id: 'phone-2', name: '  ayse ' }); // same name, different case/spaces
+  assert.strictEqual((await other.type('error')).error, 'name-taken');
+  assert.strictEqual(s.game.players.size, 1);
+  await s.close();
+});
+
+test('regenerate gives a new card before the game starts and keeps one card per player', async () => {
+  const s = await setup();
+  const p = await join(s.port, 'p1', 'Ayse');
+  const before = JSON.stringify(p.card);
+  let changed = false;
+  for (let i = 0; i < 5 && !changed; i++) {
+    p.send({ type: 'regenerate' });
+    const m = await p.type('card');
+    assert.strictEqual(m.regenerated, true);
+    assert.strictEqual(JSON.stringify(s.game.players.get('p1').card), JSON.stringify(m.card));
+    changed = JSON.stringify(m.card) !== before;
+  }
+  assert.ok(changed);
+  assert.strictEqual(s.game.players.size, 1);
+  await s.close();
+});
+
+test('regenerate is refused once the first number is drawn, and works again after reset', async () => {
+  const s = await setup();
+  const p = await join(s.port, 'p1', 'Ayse');
+  const a = await admin(s.port);
+  a.send({ type: 'draw' });
+  await p.next((m) => m.type === 'state' && m.state.drawn.length === 1);
+  const cardNow = JSON.stringify(s.game.players.get('p1').card);
+  p.send({ type: 'regenerate' });
+  assert.strictEqual((await p.type('error')).error, 'game-started');
+  assert.strictEqual(JSON.stringify(s.game.players.get('p1').card), cardNow);
+
+  a.send({ type: 'reset' });
+  await p.type('card');
+  p.send({ type: 'regenerate' });
+  assert.strictEqual((await p.type('card')).regenerated, true);
+  await s.close();
+});
+
+test('admin can remove a player, which frees the name', async () => {
+  const s = await setup();
+  const p = await join(s.port, 'p1', 'Ayse');
+  const a = await admin(s.port);
+  a.send({ type: 'remove', id: 'p1' });
+  await p.type('removed');
+  assert.strictEqual(s.game.players.size, 0);
+  const again = await join(s.port, 'p2', 'Ayse'); // name is free again
+  assert.ok(again.card);
+  // players cannot remove others
+  again.send({ type: 'remove', id: 'p2' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.strictEqual(s.game.players.size, 1);
+  await s.close();
+});
+
+test('/api/qr returns an SVG only for this server\'s own join links', async () => {
+  const s = await setup();
+  s.state.tunnelUrl = 'https://x.trycloudflare.com';
+  const ok = await fetch(`http://localhost:${s.port}/api/qr?u=${encodeURIComponent(s.state.tunnelUrl)}`);
+  assert.strictEqual(ok.status, 200);
+  assert.match(ok.headers.get('content-type'), /svg/);
+  assert.match(await ok.text(), /<svg/);
+  const bad = await fetch(`http://localhost:${s.port}/api/qr?u=${encodeURIComponent('https://evil.example')}`);
+  assert.strictEqual(bad.status, 400);
   await s.close();
 });

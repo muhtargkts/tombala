@@ -20,7 +20,29 @@ class Game {
     for (const p of this.players.values()) p.card = generateCard(this.rng);
   }
 
+  static normalizeName(name) {
+    return String(name).trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+  }
+
+  nameTaken(name, exceptId) {
+    const key = Game.normalizeName(name);
+    for (const p of this.players.values()) {
+      if (p.id !== exceptId && Game.normalizeName(p.name) === key) return true;
+    }
+    return false;
+  }
+
+  /** The game counts as started once the first number is drawn. */
+  get started() {
+    return this.drawn.length > 0;
+  }
+
+  /**
+   * Registers or reconnects a player. One person = one card: a name already used
+   * by another player id is refused (returns null).
+   */
   join(id, name) {
+    if (this.nameTaken(name, id)) return null;
     let p = this.players.get(id);
     if (!p) {
       p = { id, name, card: generateCard(this.rng) };
@@ -29,6 +51,20 @@ class Game {
       p.name = name;
     }
     return p;
+  }
+
+  /** Gives the player a different card. Only allowed before the first draw. */
+  regenerate(id) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    if (this.started) return { ok: false, reason: 'game-started' };
+    p.card = generateCard(this.rng);
+    return { ok: true, card: p.card };
+  }
+
+  /** Removes a player (frees their name). */
+  remove(id) {
+    return this.players.delete(id);
   }
 
   /** Draws a random undrawn number, or null if all 90 are out / game is over. */
