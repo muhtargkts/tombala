@@ -53,7 +53,7 @@ button.drawbtn small { font-weight: 400; opacity: .7; font-size: .9rem; }
 .layout .board { gap: 6px; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .layout .board .cell { aspect-ratio: 1; font-size: clamp(1rem, 4.4vw, 2.2rem); }
 @media (min-width: 800px) { .layout { grid-template-columns: 300px minmax(0, 1fr); } .layout .side { grid-column: 1 / -1; } .layout .board .cell { font-size: clamp(1rem, 2.6vw, 2.2rem); } }
-@media (min-width: 1200px) { .layout { grid-template-columns: 340px minmax(0, 1fr) 330px; } .layout .side { grid-column: auto; } .layout .board .cell { font-size: clamp(1.1rem, 2.2vw, 2.4rem); } }
+@media (min-width: 1200px) { .layout { grid-template-columns: 320px minmax(0, 1fr) 400px; } .layout .side { grid-column: auto; } .layout .board .cell { font-size: clamp(1.1rem, 2.2vw, 2.4rem); } }
 .side { background: #0f1a33; border-radius: 16px; padding: 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
 .side h3 { margin: 0 0 10px; }
 .small { font-size: .8rem; margin-top: 10px; }
@@ -100,3 +100,16 @@ button.ghostdark { background: #eee; color: #14213d; }
 .langswitch button { padding: 6px 12px; border-radius: 0; background: transparent; color: #fff; font-size: .85rem; }
 .langswitch button.sel { background: #fca311; color: #14213d; }
 .wrap > .langswitch { float: right; margin-top: 4px; }
+
+/* ---------- admin ranking panel: big and readable from across the room ---------- */
+.side h3 { font-size: 1.6rem; margin-bottom: 14px; }
+.side .lb { gap: 10px; }
+.side .lbrow { grid-template-columns: 2.4rem minmax(0, 1fr) auto auto; grid-template-areas: "rk nm st x" "rk bar bar bar"; gap: 6px 12px; padding: 12px 14px; border-radius: 14px; }
+.side .lbrow .rk { grid-area: rk; } .side .lbrow .nm { grid-area: nm; } .side .lbrow .st { grid-area: st; } .side .lbrow .x { grid-area: x; } .side .lbrow .bar { grid-area: bar; }
+.side .lbrow .rk { font-size: 1.7rem; }
+.side .lbrow .nm { font-size: 1.35rem; }
+.side .lbrow .bar { height: 12px; }
+.side .lbrow .st { font-size: 1rem; line-height: 1.25; white-space: nowrap; }
+.side .lbrow:first-child { background: #3a4a1f; box-shadow: inset 0 0 0 2px #fca311; } /* leader */
+.side .lbrow .x { font-size: 1.2rem; }
+.side .small { font-size: .9rem; }
