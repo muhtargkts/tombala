@@ -325,3 +325,46 @@ test('players cannot set the public URL; PUBLIC_URL option is used at startup', 
   for (const c of ctx.wss.clients) c.terminate();
   await new Promise((r) => ctx.server.close(r));
 });
+
+test('marks sent by a phone show up in everyone\'s leaderboard (no ids leaked)', async () => {
+  const s = await setup();
+  const p = await join(s.port, 'secret-1', 'Ayse');
+  const q = await join(s.port, 'secret-2', 'Mehmet');
+  const own = p.card[0].filter((n) => n !== null);
+  s.game.drawn.push(...own.slice(0, 3));
+  p.send({ type: 'marks', marks: own });
+  const m = await q.next((x) => x.type === 'state' && x.state.leaderboard.some((e) => e.name === 'Ayse' && e.marked === 3));
+  const ayse = m.state.leaderboard.find((e) => e.name === 'Ayse');
+  assert.strictEqual(ayse.marked, 3);
+  assert.strictEqual(ayse.wrong, 2);
+  assert.strictEqual(ayse.rank, 1);
+  assert.ok(!JSON.stringify(m).includes('secret-'));
+  await s.close();
+});
+
+test('marks from non-players are ignored and bad payloads do not crash', async () => {
+  const s = await setup();
+  const c = client(s.port);
+  await c.open();
+  c.send({ type: 'marks', marks: [1, 2, 3] });
+  const p = await join(s.port, 'p1', 'Ayse');
+  p.send({ type: 'marks', marks: 'nope' });
+  p.send({ type: 'marks', marks: [{}, [], -5, 9999] });
+  await new Promise((r) => setTimeout(r, 400));
+  assert.strictEqual(s.game.players.get('p1').marks.size, 0);
+  await s.close();
+});
+
+test('a reconnecting phone can restore its marks', async () => {
+  const s = await setup();
+  const p = await join(s.port, 'p1', 'Ayse');
+  const own = p.card[1].filter((n) => n !== null);
+  p.send({ type: 'marks', marks: own });
+  await new Promise((r) => setTimeout(r, 400));
+  p.ws.close();
+  const p2 = await join(s.port, 'p1', 'Ayse');
+  p2.send({ type: 'marks', marks: own.slice(0, 2) });
+  await new Promise((r) => setTimeout(r, 400));
+  assert.strictEqual(s.game.players.get('p1').marks.size, 2);
+  await s.close();
+});

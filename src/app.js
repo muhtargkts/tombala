@@ -58,6 +58,14 @@ function createApp({ adminKey, port = 3000, game = new Game(), publicUrl = null 
 
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 
+  // Marks change on every tap; coalesce so 100 phones don't trigger 100 full broadcasts.
+  let marksTimer = null;
+  function scheduleBroadcast() {
+    if (marksTimer) return;
+    marksTimer = setTimeout(() => { marksTimer = null; broadcast(); }, 250);
+    marksTimer.unref();
+  }
+
   function broadcast() {
     const pub = game.publicState();
     const players = [...game.players.values()].map((p) => ({ id: p.id, name: p.name }));
@@ -112,6 +120,11 @@ function createApp({ adminKey, port = 3000, game = new Game(), publicUrl = null 
         const result = game.regenerate(ws.playerId);
         if (result.ok) send(ws, { type: 'card', card: result.card, gameId: game.gameId, regenerated: true });
         else send(ws, { type: 'error', error: result.reason });
+        return;
+      }
+
+      if (msg.type === 'marks' && ws.role === 'player') {
+        if (game.setMarks(ws.playerId, Array.isArray(msg.marks) ? msg.marks.slice(0, 15) : null)) scheduleBroadcast();
         return;
       }
 

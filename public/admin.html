@@ -16,14 +16,20 @@
   </div>
 </header>
 
+<div class="layout">
 <main class="stage">
   <div id="ball" class="ball">?</div>
   <div id="recent" class="recent"></div>
   <button id="draw" class="drawbtn">Sayı Çek <small>(Space)</small></button>
   <div id="winners" class="winners"></div>
   <div class="board" id="board"></div>
-  <div id="players" class="players"></div>
 </main>
+<aside class="side">
+  <h3>🏅 Sıralama</h3>
+  <div id="players" class="lb"></div>
+  <div class="muted small">İşaretlediği ve çekilmiş sayılara göre. ✋ = şu an çağırabilir. ✗ = çekilmemiş sayı işaretlemiş.</div>
+</aside>
+</div>
 
 <div id="modal" class="modal" hidden>
   <div class="modalbox" role="dialog" aria-modal="true" aria-label="Oyuna katıl">
@@ -109,12 +115,21 @@ function render(s, players) {
   });
 
   const pl = $('players'); pl.textContent = '';
-  players.forEach((p) => {
-    const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = p.name;
+  const byName = new Map(players.map((p) => [p.name, p.id]));
+  s.leaderboard.forEach((e) => {
+    const row = document.createElement('div'); row.className = 'lbrow';
+    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = e.rank;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = e.name;
+    const bar = document.createElement('span'); bar.className = 'bar';
+    const fill = document.createElement('i'); fill.style.width = (e.marked / 15 * 100) + '%'; bar.append(fill);
+    const st = document.createElement('span'); st.className = 'st';
+    const ready = e.remaining === 0 && s.stage <= 3;
+    st.textContent = `${e.marked}/15` + (ready ? ' ✋' : s.stage <= 3 ? ` · ${e.remaining} kaldı` : '') + (e.wrong ? ` · ${e.wrong} ✗` : '');
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Oyuncuyu çıkar (ismini serbest bırakır)';
-    x.onclick = () => confirm(p.name + ' oyundan çıkarılsın mı?') && ws.send(JSON.stringify({ type: 'remove', id: p.id }));
-    chip.append(x); pl.append(chip);
+    x.onclick = () => confirm(e.name + ' oyundan çıkarılsın mı?') && ws.send(JSON.stringify({ type: 'remove', id: byName.get(e.name) }));
+    row.append(rk, nm, bar, st, x); pl.append(row);
   });
+  if (!s.leaderboard.length) pl.textContent = 'Henüz oyuncu yok.';
 }
 
 /* ---------- controls ---------- */

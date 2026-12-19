@@ -17,7 +17,7 @@ class Game {
     this.drawn = [];
     this.stage = 1;
     this.winners = []; // { stage, label, id, name }
-    for (const p of this.players.values()) p.card = generateCard(this.rng);
+    for (const p of this.players.values()) { p.card = generateCard(this.rng); p.marks = new Set(); }
   }
 
   static normalizeName(name) {
@@ -45,7 +45,7 @@ class Game {
     if (this.nameTaken(name, id)) return null;
     let p = this.players.get(id);
     if (!p) {
-      p = { id, name, card: generateCard(this.rng) };
+      p = { id, name, card: generateCard(this.rng), marks: new Set() };
       this.players.set(id, p);
     } else {
       p.name = name;
@@ -59,7 +59,44 @@ class Game {
     if (!p) return { ok: false, reason: 'unknown-player' };
     if (this.started) return { ok: false, reason: 'game-started' };
     p.card = generateCard(this.rng);
+    p.marks = new Set();
     return { ok: true, card: p.card };
+  }
+
+  /** Stores the numbers a player has tapped. Only numbers that are on their card are kept. */
+  setMarks(id, nums) {
+    const p = this.players.get(id);
+    if (!p || !Array.isArray(nums)) return false;
+    const onCard = new Set(p.card.flat().filter((n) => n !== null));
+    p.marks = new Set(nums.filter((n) => Number.isInteger(n) && onCard.has(n)));
+    return true;
+  }
+
+  /**
+   * Ranking by correctly marked numbers (marked AND actually drawn).
+   * Ties: fewer numbers still needed for the current prize ranks higher; equal on both = same rank.
+   * Wrong marks (not drawn yet) are reported but do not count.
+   */
+  leaderboard() {
+    const drawn = new Set(this.drawn);
+    const list = [...this.players.values()].map((p) => {
+      const perRow = p.card.map((row) => row.filter((n) => n !== null && p.marks.has(n) && drawn.has(n)).length);
+      const need = this.stage > 3 ? 0
+        : perRow.map((c) => 5 - c).sort((a, b) => a - b).slice(0, this.stage).reduce((a, b) => a + b, 0);
+      return {
+        name: p.name,
+        marked: perRow.reduce((a, b) => a + b, 0),
+        wrong: [...p.marks].filter((n) => !drawn.has(n)).length,
+        rows: perRow.filter((c) => c === 5).length,
+        remaining: need,
+      };
+    });
+    list.sort((a, b) => b.marked - a.marked || a.remaining - b.remaining || a.name.localeCompare(b.name, 'tr'));
+    list.forEach((e, i) => {
+      const prev = list[i - 1];
+      e.rank = prev && prev.marked === e.marked && prev.remaining === e.remaining ? prev.rank : i + 1;
+    });
+    return list;
   }
 
   /** Removes a player (frees their name). */
@@ -98,6 +135,7 @@ class Game {
       stageLabel: STAGE_NAMES[this.stage] || null,
       winners: this.winners,
       playerCount: this.players.size,
+      leaderboard: this.leaderboard(), // names and progress only, never player ids
     };
   }
 }
