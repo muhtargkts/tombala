@@ -48,6 +48,7 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.type === 'card') { card = m.card; gameId = m.gameId; loadMarks(); renderCard(); }
     else if (m.type === 'state') { state = m.state; renderState(); }
+    else if (m.type === 'error' && m.error === 'game-full') { banner('Oyun dolu.', 'err'); ws.onclose = null; }
     else if (m.type === 'claimResult') {
       if (m.ok) banner('🎉 ' + m.win.label + ' senin!', 'ok');
       else banner(m.reason === 'invalid' ? 'Henüz tamamlanmadı! Yanlış çağrı.' : 'Şu an talep edilemez.', 'err');
@@ -75,7 +76,8 @@ function renderState() {
   const open = state.stage <= 3;
   $('claim').textContent = open ? state.stageLabel + '!' : 'Oyun bitti';
   $('claim').disabled = !open;
-  $('winners').innerHTML = state.winners.map((w) => `🏆 ${w.label}: ${w.name}`).join('<br>');
+  $('winners').textContent = '';
+  state.winners.forEach((w) => $('winners').append(`🏆 ${w.label}: ${w.name}`, document.createElement('br')));
   if (card && state.gameId !== gameId) { gameId = state.gameId; loadMarks(); renderCard(); }
 }
 

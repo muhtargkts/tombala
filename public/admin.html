@@ -42,13 +42,18 @@ function render(s, players) {
   $('draw').disabled = s.stage > 3 || d.length >= 90;
   $('board').innerHTML = Array.from({ length: 90 }, (_, i) =>
     `<div class="cell${d.includes(i + 1) ? ' marked' : ''}">${i + 1}</div>`).join('');
-  $('winners').innerHTML = s.winners.map((w) => `🏆 <b>${w.label}</b>: ${w.name}`).join('<br>');
+  const wEl = $('winners'); wEl.textContent = '';
+  s.winners.forEach((w) => {
+    const b = document.createElement('b'); b.textContent = w.label;
+    wEl.append('🏆 ', b, ': ' + w.name, document.createElement('br'));
+  });
   $('players').textContent = `${players.length} oyuncu: ${players.join(', ')}`;
 }
 $('draw').onclick = () => ws.send(JSON.stringify({ type: 'draw' }));
 $('reset').onclick = () => confirm('Yeni oyun başlasın mı? Tüm kartlar yenilenir.') && ws.send(JSON.stringify({ type: 'reset' }));
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('draw').click(); } });
-fetch('/api/info').then((r) => r.json()).then((i) => { $('join').textContent = 'Oyuncular: ' + (i.urls.join('  |  ') || location.origin); });
+const loadInfo = () => fetch('/api/info').then((r) => r.json()).then((i) => { $('join').textContent = 'Oyuncular: ' + [i.tunnelUrl, ...i.urls].filter(Boolean).join('  |  '); });
+loadInfo(); setInterval(loadInfo, 5000);
 connect();
 </script>
 </body>

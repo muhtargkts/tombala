@@ -6,6 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
+    "start:tunnel": "node src/server.js --tunnel",
     "test": "node --test test/"
   },
   "engines": { "node": ">=20" },

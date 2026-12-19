@@ -1,44 +1,167 @@
 # Tombala 🎱
 
-Turkish **Tombala** for house parties. Guests open a page on their phone and get a card; the host draws numbers from a laptop.
+Turkish **Tombala** for house parties. Guests open a web page on their phone and get their own card. The host runs the game from a laptop and draws the numbers. Nothing to install on the phones.
 
-## Run
+- **Phones** = player cards (tap numbers to mark, press the button to call Çinko / Tombala)
+- **Laptop** = admin screen (draw numbers, see the board, winners and players)
+- Works on your **home Wi-Fi**, or over the **internet** through a free Cloudflare tunnel
+
+## Contents
+
+1. [Quick start](#quick-start)
+2. [How to play](#how-to-play)
+3. [Connecting phones](#connecting-phones)
+   - [Option A: same Wi-Fi](#option-a-same-wi-fi-default)
+   - [Option B: internet via Cloudflare](#option-b-internet-via-cloudflare-tunnel)
+4. [Configuration](#configuration)
+5. [Troubleshooting](#troubleshooting)
+6. [Rules reference](#rules-reference)
+7. [Development](#development)
+
+## Quick start
+
+Requirements: [Node.js](https://nodejs.org) 20 or newer (check with `node -v`).
 
 ```sh
+git clone https://github.com/muhtargkts/tombala.git
+cd tombala
 npm install
 npm start
 ```
 
-The console prints:
+You will see something like:
 
-- **Player URL** (LAN IP) – share it with guests on the same Wi-Fi.
-- **Admin URL** with a random key – open it on the laptop. Set `ADMIN_KEY` and `PORT` env vars to fix them.
+```
+🎱 Tombala is running!
 
-Not on the same network? Use a Cloudflare quick tunnel and share the URL it prints:
+Players on the same Wi-Fi:
+  http://192.168.1.23:3000
 
-```sh
-cloudflared tunnel --url http://localhost:3000
+Admin (open on the laptop):
+  http://localhost:3000/admin?key=a1b2c3d4e5f6
 ```
 
-## Rules
+1. Open the **Admin** link in the laptop's browser (keep the whole link, the `key` is your password).
+2. Give guests the **Players** link (or the internet link, see below). They type a name and get a card.
+3. Press **Sayı Çek** (or the Space bar) to draw a number.
 
-Standard card: 3 rows × 9 columns, 5 numbers per row, numbers 1–90.
+Stop the server with `Ctrl+C`.
 
-1. **Çinko 1** – first player to complete one row.
-2. **Çinko 2** – first player to complete two rows.
-3. **Tombala** – first player to complete all numbers.
+## How to play
 
-Players tap numbers to mark them, then press the claim button. The server checks the claim against the numbers actually drawn: a valid claim wins the stage (first claim wins), a false one is rejected. Cards are issued by the server and stored on the phone, so refreshing or reconnecting keeps the same card.
+**Host (laptop admin page)**
 
-## Test
+| Control | What it does |
+| --- | --- |
+| **Sayı Çek** / Space bar | Draws a random number that has not been drawn yet |
+| Board (1-90) | Shows which numbers are out |
+| "Sıradaki" banner | Which prize is being played now |
+| Winners list | Who won Çinko 1, Çinko 2 and Tombala |
+| **Yeni Oyun** | Starts a new game and gives every player a fresh card |
+
+Announce each number out loud as well, as in the real game. The admin page also lists every join link, so you can find them again.
+
+**Players (phones)**
+
+1. Open the link, type your name, tap **Katıl**. You get a card.
+2. When a number is called, tap it on your card to mark it. Tap again to unmark.
+3. When you complete the required rows, press the big button at the bottom (**Çinko 1!**, **Çinko 2!** or **Tombala!**).
+4. The server checks your claim against the numbers that were really drawn. A wrong claim shows an error and the game continues. A correct claim wins the prize.
+
+Your card is saved on your phone. If you refresh the page, lock the phone or lose Wi-Fi for a moment, you reconnect with **the same card**. Use the same phone and browser to get it back.
+
+## Connecting phones
+
+### Option A: same Wi-Fi (default)
+
+Everyone, including the laptop, must be on the **same Wi-Fi network**. Phones open the `http://192.168.x.x:3000` link printed in the console. The link can be pasted into a chat group or turned into a QR code with any QR generator.
+
+This is the fastest option and works without internet access.
+
+### Option B: internet via Cloudflare tunnel
+
+Use this if guests cannot reach the laptop on Wi-Fi (guest network, "client isolation" on the router, some office or hotel networks) or if people join remotely.
+
+1. Install `cloudflared` once (no account needed):
+   - macOS: `brew install cloudflared`
+   - Windows: `winget install --id Cloudflare.cloudflared`
+   - Linux and others: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+2. Start the game with the tunnel:
+   ```sh
+   npm run start:tunnel
+   ```
+3. After a few seconds the console prints an extra link:
+   ```
+   Players from anywhere (internet):
+     https://some-random-words.trycloudflare.com
+   ```
+   Share that link. It works on any network, including mobile data. The admin page also shows it.
+
+Notes:
+
+- The link is **random and changes every time** you start the tunnel. It is free and needs no Cloudflare account ("quick tunnel").
+- Traffic is HTTPS. The admin page is public on that address too, but it is protected by the random admin `key`. **Do not share the admin link.**
+- If `cloudflared` is missing or fails, the local Wi-Fi game still runs and the console tells you why.
+- You can also run the tunnel yourself: `cloudflared tunnel --url http://localhost:3000`.
+- Quick tunnels are meant for casual use. For a permanent address, set up a named Cloudflare tunnel (see Cloudflare docs) and point it at `http://localhost:3000`.
+
+## Configuration
+
+Environment variables (all optional):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3000` | Port the server listens on |
+| `ADMIN_KEY` | random, printed at startup | Password for the admin page. Set it to keep the same admin link across restarts |
+| `TUNNEL` | off | `1` / `true` starts the Cloudflare tunnel (same as `npm run start:tunnel`) |
+
+Example: `PORT=8080 ADMIN_KEY=mysecret npm run start:tunnel`
+
+Game state lives in memory only. Restarting the server starts a fresh game and players have to rejoin (their old card is not kept).
+
+Limits: up to 200 players, names up to 24 characters.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Phone cannot open the link | Check the phone is on the same Wi-Fi as the laptop. Turn off mobile data VPNs. Try the internet option |
+| Works on laptop, not on phones, same Wi-Fi | Router "AP/client isolation" or a guest network blocks device-to-device traffic. Use the internet option |
+| Link opens but never connects | The laptop firewall may block Node. On macOS allow incoming connections for `node` when asked (System Settings → Network → Firewall) |
+| Several IPs are printed | Use the one that matches your Wi-Fi (usually `192.168.x.x` or `10.x.x.x`) |
+| "cloudflared is not installed" | Install it (see above), then run `npm run start:tunnel` again |
+| Tunnel link does not load | Wait 10-20 seconds after it appears, or restart the tunnel |
+| "Geçersiz admin anahtarı" | You opened `/admin` without the `?key=...` part. Use the full link from the console |
+| Port already in use | Use another port: `PORT=3001 npm start` |
+| A player lost their card | They must use the same browser and phone. Clearing browser data loses the card; they can join again with a new name to get a new one |
+
+## Rules reference
+
+Standard card: 3 rows × 9 columns, 5 numbers per row, 15 numbers in total from 1 to 90. Column 1 has 1-9, column 2 has 10-19, and so on up to column 9 with 80-90.
+
+1. **Çinko 1**: the first player to complete one full row (5 numbers).
+2. **Çinko 2**: the first player to complete two rows.
+3. **Tombala**: the first player to complete all three rows (15 numbers). The game ends.
+
+If several players have the row at the same time, the **first valid claim** wins. The server decides the order. A false claim does not penalize the player.
+
+## Development
 
 ```sh
-npm test
+npm install
+npm test        # unit + integration tests (node:test, no extra tooling)
+npm start       # run the server
 ```
 
-## Layout
+| Path | Purpose |
+| --- | --- |
+| `src/card.js` | Card generation and row-completion check |
+| `src/game.js` | Game state, draws, claims, stages |
+| `src/app.js` | Express + WebSocket server (`createApp`, importable for tests) |
+| `src/tunnel.js` | Starts `cloudflared` and reads the public URL |
+| `src/server.js` | Entry point: config, startup messages |
+| `public/index.html` | Player page |
+| `public/admin.html` | Admin page |
+| `test/` | Tests for cards, game rules, server protocol and tunnel |
 
-- `src/card.js` – card generation and row checking
-- `src/game.js` – game state and rules
-- `src/server.js` – Express + WebSocket server
-- `public/` – player (`index.html`) and admin (`admin.html`) pages
+More detail on how the pieces talk to each other is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

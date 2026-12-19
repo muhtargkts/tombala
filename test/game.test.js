@@ -65,3 +65,33 @@ test('reset regenerates cards and clears progress', () => {
   assert.ok(g.players.get('a') === p);
   assert.notStrictEqual(g.gameId, old);
 });
+
+test('claiming cinko 2 is impossible with only one row, even while stage 1 is won by someone else', () => {
+  const g = new Game();
+  const a = g.join('a', 'A');
+  const b = g.join('b', 'B');
+  g.drawn.push(...a.card[0].filter((n) => n !== null));
+  g.claim('a'); // A wins cinko 1
+  g.drawn.push(...b.card[0].filter((n) => n !== null));
+  assert.strictEqual(g.claim('b').ok, false); // B has 1 row, needs 2
+  g.drawn.push(...b.card[1].filter((n) => n !== null));
+  assert.strictEqual(g.claim('b').win.label, 'Çinko 2');
+});
+
+test('unknown player cannot claim', () => {
+  assert.strictEqual(new Game().claim('ghost').reason, 'unknown-player');
+});
+
+test('draw is blocked after game over', () => {
+  const g = new Game();
+  g.stage = 4;
+  assert.strictEqual(g.draw(), null);
+});
+
+test('rejoining with a new name renames but keeps the card', () => {
+  const g = new Game();
+  const card = g.join('a', 'Old').card;
+  const p = g.join('a', 'New');
+  assert.strictEqual(p.name, 'New');
+  assert.strictEqual(p.card, card);
+});
