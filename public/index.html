@@ -12,6 +12,7 @@
     <h1>🎱 Tombala</h1>
     <p>Adını yaz ve kartını al:</p>
     <input id="name" maxlength="24" placeholder="Adın" autocomplete="off">
+    <div id="joinErr" class="banner err" hidden></div>
     <p><button id="joinBtn" style="width:100%">Katıl</button></p>
   </div>
   <div id="game" hidden>
@@ -21,6 +22,7 @@
     <div id="banner" class="banner" hidden></div>
     <div class="card" id="card"></div>
     <p><button id="claim" style="width:100%"></button></p>
+    <p><button id="regen" style="width:100%;background:#264653;color:#fff" hidden>🔄 Kartı değiştir</button></p>
     <div id="winners" class="muted"></div>
   </div>
 </div>
@@ -46,7 +48,14 @@ function connect() {
   ws.onclose = () => setTimeout(connect, 1500); // auto-reconnect keeps the same card
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === 'card') { card = m.card; gameId = m.gameId; loadMarks(); renderCard(); }
+    if (m.type === 'card') {
+      card = m.card; gameId = m.gameId;
+      if (m.regenerated) { marks = new Set(); saveMarks(); } else loadMarks();
+      renderCard(); if (state) renderState();
+    }
+    else if (m.type === 'error' && m.error === 'name-taken') backToJoin('Bu isim zaten alınmış. Başka bir isim yaz.')
+    else if (m.type === 'error' && m.error === 'game-started') { banner('Oyun başladı, kart değiştirilemez.', 'err'); if (state) renderState(); }
+    else if (m.type === 'removed') backToJoin('Oyundan çıkarıldın. Tekrar katılabilirsin.')
     else if (m.type === 'state') { state = m.state; renderState(); }
     else if (m.type === 'error' && m.error === 'game-full') { banner('Oyun dolu.', 'err'); ws.onclose = null; }
     else if (m.type === 'claimResult') {
@@ -54,6 +63,13 @@ function connect() {
       else banner(m.reason === 'invalid' ? 'Henüz tamamlanmadı! Yanlış çağrı.' : 'Şu an talep edilemez.', 'err');
     }
   };
+}
+
+function backToJoin(msg) {
+  ws.onclose = null; ws.close(); card = null;
+  localStorage.removeItem('name');
+  $('game').hidden = true; $('join').hidden = false;
+  const e = $('joinErr'); e.textContent = msg; e.hidden = false;
 }
 
 function renderCard() {
@@ -76,11 +92,13 @@ function renderState() {
   const open = state.stage <= 3;
   $('claim').textContent = open ? state.stageLabel + '!' : 'Oyun bitti';
   $('claim').disabled = !open;
+  $('regen').hidden = d.length > 0; // new cards only before the first number is drawn
   $('winners').textContent = '';
   state.winners.forEach((w) => $('winners').append(`🏆 ${w.label}: ${w.name}`, document.createElement('br')));
   if (card && state.gameId !== gameId) { gameId = state.gameId; loadMarks(); renderCard(); }
 }
 
+$('regen').onclick = () => ws.send(JSON.stringify({ type: 'regenerate' }));
 $('claim').onclick = () => ws.send(JSON.stringify({ type: 'claim' }));
 $('joinBtn').onclick = () => {
   const name = $('name').value.trim(); if (!name) return;

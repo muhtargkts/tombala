@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
+const QRCode = require('qrcode');
 const { Game } = require('./game');
 
 const MAX_PLAYERS = 200;
@@ -35,6 +36,13 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
   app.use(express.static(publicDir));
   app.get('/admin', (_req, res) => res.sendFile(path.join(publicDir, 'admin.html')));
   app.get('/api/info', (_req, res) => res.json({ urls: lanUrls(port), tunnelUrl: state.tunnelUrl }));
+  // QR codes only for this server's own join links (not an open QR generator).
+  app.get('/api/qr', async (req, res) => {
+    const u = String(req.query.u || '');
+    const allowed = [...lanUrls(port), state.tunnelUrl, `http://localhost:${port}`].filter(Boolean);
+    if (!allowed.includes(u)) return res.status(400).send('unknown url');
+    res.type('image/svg+xml').send(await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
+  });
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
@@ -43,7 +51,7 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
 
   function broadcast() {
     const pub = game.publicState();
-    const players = [...game.players.values()].map((p) => p.name);
+    const players = [...game.players.values()].map((p) => ({ id: p.id, name: p.name }));
     for (const ws of wss.clients) {
       if (ws.role === 'admin') send(ws, { type: 'state', state: pub, players });
       else if (ws.role === 'player') send(ws, { type: 'state', state: pub });
@@ -66,9 +74,10 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
         if (!game.players.has(id) && game.players.size >= MAX_PLAYERS) {
           return send(ws, { type: 'error', error: 'game-full' });
         }
+        const p = game.join(id, name);
+        if (!p) return send(ws, { type: 'error', error: 'name-taken' });
         ws.role = 'player';
         ws.playerId = id;
-        const p = game.join(id, name);
         send(ws, { type: 'card', card: p.card, gameId: game.gameId });
         return broadcast();
       }
@@ -83,6 +92,13 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
         return broadcast();
       }
 
+      if (msg.type === 'regenerate' && ws.role === 'player') {
+        const result = game.regenerate(ws.playerId);
+        if (result.ok) send(ws, { type: 'card', card: result.card, gameId: game.gameId, regenerated: true });
+        else send(ws, { type: 'error', error: result.reason });
+        return;
+      }
+
       if (msg.type === 'claim' && ws.role === 'player') {
         const result = game.claim(ws.playerId);
         send(ws, { type: 'claimResult', ...result });
@@ -92,7 +108,13 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
 
       if (ws.role === 'admin') {
         if (msg.type === 'draw') game.draw();
-        else if (msg.type === 'reset') {
+        else if (msg.type === 'remove') {
+          const id = String(msg.id || '');
+          if (!game.remove(id)) return;
+          for (const c of wss.clients) {
+            if (c.role === 'player' && c.playerId === id) { send(c, { type: 'removed' }); c.role = null; }
+          }
+        } else if (msg.type === 'reset') {
           game.reset();
           for (const c of wss.clients) {
             const p = c.role === 'player' && game.players.get(c.playerId);

@@ -95,3 +95,23 @@ test('rejoining with a new name renames but keeps the card', () => {
   assert.strictEqual(p.name, 'New');
   assert.strictEqual(p.card, card);
 });
+
+test('names are unique per player, ignoring case and extra spaces (Turkish aware)', () => {
+  const g = new Game();
+  assert.ok(g.join('a', 'Işık'));
+  assert.strictEqual(g.join('b', '  ışık '), null);
+  assert.strictEqual(g.join('b', 'Ali') && g.join('b', 'Işık'), null); // cannot rename onto a taken name
+  assert.strictEqual(g.players.size, 2);
+  assert.ok(g.join('a', 'Işık')); // same player reconnecting is fine
+});
+
+test('regenerate only before the first draw, and removal frees the name', () => {
+  const g = new Game();
+  g.join('a', 'Ayse');
+  assert.strictEqual(g.regenerate('a').ok, true);
+  assert.strictEqual(g.regenerate('ghost').reason, 'unknown-player');
+  g.draw();
+  assert.strictEqual(g.regenerate('a').reason, 'game-started');
+  assert.strictEqual(g.remove('a'), true);
+  assert.ok(g.join('b', 'Ayse'));
+});
