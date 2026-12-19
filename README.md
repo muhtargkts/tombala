@@ -9,14 +9,15 @@ Turkish **Tombala** for house parties. Guests open a web page on their phone and
 ## Contents
 
 1. [Quick start](#quick-start)
-2. [How to play](#how-to-play)
-3. [Connecting phones](#connecting-phones)
+2. [Language](#language-türkçe--english)
+3. [How to play](#how-to-play)
+4. [Connecting phones](#connecting-phones)
    - [Option A: same Wi-Fi](#option-a-same-wi-fi-default)
    - [Option B: internet via Cloudflare](#option-b-internet-via-cloudflare-tunnel)
-4. [Configuration](#configuration)
-5. [Troubleshooting](#troubleshooting)
-6. [Rules reference](#rules-reference)
-7. [Development](#development)
+5. [Configuration](#configuration)
+6. [Troubleshooting](#troubleshooting)
+7. [Rules reference](#rules-reference)
+8. [Development](#development)
 
 ## Quick start
 
@@ -47,6 +48,12 @@ Admin (open on the laptop):
 
 Stop the server with `Ctrl+C`.
 
+## Language (Türkçe / English)
+
+Both the player page and the admin page have a **TR | EN** switch (top right). The choice is saved per device, so the host can run the admin screen in Turkish while an English-speaking guest uses English on their phone. The first time, the language follows the browser language (Turkish if the browser is Turkish, otherwise English). Switching is instant and keeps the game running.
+
+To change a text or add a language, edit the dictionaries at the top of `public/i18n.js`. A test checks that every key exists in both languages.
+
 ## How to play
 
 **Host (laptop admin page)**
@@ -59,11 +66,13 @@ Stop the server with `Ctrl+C`.
 | Winners list | Who won Çinko 1, Çinko 2 and Tombala |
 | **Yeni Oyun** | Starts a new game and gives every player a fresh card |
 
-**Lobby screen:** before the first number is drawn, the admin page shows a big **QR code**. Put the laptop on a TV (or share the screen) and guests just scan it to join. The lobby shows **two QR codes side by side**: 🌐 **İnternet** (the Cloudflare link, when there is one) and 📶 **Aynı Wi-Fi** (the laptop's local address; one per network if the laptop has several). Guests on the Wi-Fi can use either, everyone else uses the internet one. After the first draw, only the first QR remains, as a small corner badge.
+**Joining by QR code:** press **📱 Katıl (QR)** (English: **📱 Join (QR)**) in the top bar (it pulses until the first number is drawn). A large QR code opens in a window, perfect for a TV or screen share. If there is also an internet link, tabs let you switch between 🌐 **İnternet** (the Cloudflare link) and 📶 **Aynı Wi-Fi** (the laptop's local address; one tab per network if the laptop has several). **Linki kopyala** copies the link to paste into a chat group. Close the window with ×, Esc, or a click outside. Tip: bookmark `/admin?key=…#qr` to open the window automatically.
 
-If you started `cloudflared` yourself (or use a named tunnel / your own domain), the server does not know the link. Either paste it into the field on the admin lobby ("Cloudflare / internet linkini yapıştır"), or start with `PUBLIC_URL=https://your-link npm start`. The QR appears right away.
+If you started `cloudflared` yourself (or use a named tunnel / your own domain), the server does not know the link. Either paste it into the field at the bottom of that window, or start with `PUBLIC_URL=https://your-link npm start`. The tab appears right away.
 
-Under the lobby you see everyone who joined. Click **×** next to a name to remove that player (see "One card per person" below).
+**Drawing:** each draw plays a short rolling-ball animation. The number lands after about a second and is only then marked on the board, so nobody sees it early on a shared screen. Phones play the same animation and vibrate briefly when the number lands (if the phone supports it). Animations are skipped for people who enabled "reduce motion" on their device.
+
+The **🏅 Sıralama** panel on the right lists every player with their rank, a progress bar, marked numbers out of 15 and how many numbers they still need for the current prize ("3 kaldı"). **✋** means they could call the prize right now. **✗ n** means they marked n numbers that have not been drawn yet (those do not count). Click **×** next to a name to remove that player (see "One card per person" below).
 
 Announce each number out loud as well, as in the real game.
 
@@ -74,6 +83,8 @@ Announce each number out loud as well, as in the real game.
 3. When a number is called, tap it on your card to mark it. Tap again to unmark.
 4. When you complete the required rows, press the big button at the bottom (**Çinko 1!**, **Çinko 2!** or **Tombala!**).
 5. The server checks your claim against the numbers that were really drawn. A wrong claim shows an error and the game continues. A correct claim wins the prize.
+
+**Ranking.** Everybody sees a small leaderboard (top 5 and your own place) under the card. It is based on the numbers you mark: a mark counts only if that number has really been drawn. Ties are broken by who needs fewer numbers for the current prize. The ranking is for fun; prizes are still decided by the claim button.
 
 **One card per person.** Every player has exactly one card; changing the card replaces it, it never adds a second one. Names are unique (case and extra spaces ignored), so nobody can join twice from a second phone or a private tab with the same name. If someone really needs to come back from a new device or after clearing their browser data, the host removes the old entry with **×** on the admin page and the name is free again.
 
@@ -145,7 +156,7 @@ Limits: up to 200 players, names up to 24 characters, one card per name.
 | Port already in use | Use another port: `PORT=3001 npm start` |
 | A player lost their card (new phone, cleared browser data) | They will see "this name is taken". The host clicks **×** next to their name on the admin page, then they join again and get a new card (only sensible before numbers are drawn) |
 | Only the Wi-Fi QR code is shown, no internet one | The server only knows tunnels it started itself. Use `npm run start:tunnel`, or paste your Cloudflare link into the admin lobby, or set `PUBLIC_URL` |
-| Wi-Fi QR code shows the wrong address | The laptop has several network addresses; pick the QR whose address matches your Wi-Fi (usually `192.168.x.x`) |
+| Wi-Fi QR code shows the wrong address | The laptop has several network addresses; pick the tab whose address matches your Wi-Fi (usually `192.168.x.x`) |
 
 ## Rules reference
 
@@ -173,7 +184,9 @@ npm start       # run the server
 | `src/tunnel.js` | Starts `cloudflared` and reads the public URL |
 | `src/server.js` | Entry point: config, startup messages |
 | `public/index.html` | Player page |
-| `public/admin.html` | Admin page |
+| `public/admin.html` | Admin page (draw, board, join QR window) |
+| `public/i18n.js` | Turkish / English texts and language switch |
+| `public/roll.js` | Rolling-number animation shared by both pages |
 | `test/` | Tests for cards, game rules, server protocol and tunnel |
 
 More detail on how the pieces talk to each other is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

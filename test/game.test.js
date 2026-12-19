@@ -115,3 +115,76 @@ test('regenerate only before the first draw, and removal frees the name', () => 
   assert.strictEqual(g.remove('a'), true);
   assert.ok(g.join('b', 'Ayse'));
 });
+
+const nums = (row) => row.filter((n) => n !== null);
+
+test('setMarks keeps only numbers on the player\'s own card', () => {
+  const g = new Game();
+  const p = g.join('a', 'A');
+  const own = nums(p.card[0]);
+  const foreign = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+    .filter((n) => !p.card.flat().includes(n))[0];
+  assert.ok(g.setMarks('a', [...own, foreign, 'x', 1.5, null]));
+  assert.deepStrictEqual([...p.marks].sort((x, y) => x - y), [...own].sort((x, y) => x - y));
+  assert.strictEqual(g.setMarks('ghost', []), false);
+  assert.strictEqual(g.setMarks('a', 'nope'), false);
+});
+
+// Fixed cards with disjoint numbers so the ranking test is deterministic.
+const fixedCard = (base) => [0, 1, 2].map((r) => [...Array.from({ length: 5 }, (_, i) => base + r * 10 + i), null, null, null, null]);
+
+test('leaderboard ranks by correctly marked numbers; wrong marks do not count', () => {
+  const g = new Game();
+  const a = g.join('a', 'Ayse'); a.card = fixedCard(1);
+  const b = g.join('b', 'Mehmet'); b.card = fixedCard(31);
+  const c = g.join('c', 'Cem'); c.card = fixedCard(61);
+  g.drawn.push(...nums(a.card[0]), ...nums(b.card[0]).slice(0, 2));
+  g.setMarks('a', nums(a.card[0]));                       // 5 correct
+  g.setMarks('b', nums(b.card[0]));                       // 2 correct, 3 marked but not drawn
+  g.setMarks('c', []);
+  const lb = g.leaderboard();
+  assert.deepStrictEqual(lb.map((e) => e.name), ['Ayse', 'Mehmet', 'Cem']);
+  assert.strictEqual(lb[0].marked, 5);
+  assert.strictEqual(lb[0].rows, 1);
+  assert.strictEqual(lb[0].remaining, 0);
+  assert.strictEqual(lb[1].marked, 2);
+  assert.strictEqual(lb[1].wrong, 3);
+  assert.strictEqual(lb[1].remaining, 3);
+  assert.deepStrictEqual(lb.map((e) => e.rank), [1, 2, 3]);
+});
+
+test('remaining counts the numbers still needed for the current prize', () => {
+  const g = new Game();
+  const a = g.join('a', 'A');
+  g.drawn.push(...nums(a.card[0]), ...nums(a.card[1]).slice(0, 3));
+  g.setMarks('a', [...nums(a.card[0]), ...nums(a.card[1]).slice(0, 3)]);
+  assert.strictEqual(g.leaderboard()[0].remaining, 0); // stage 1: one row done
+  g.claim('a');                                        // now stage 2
+  assert.strictEqual(g.leaderboard()[0].remaining, 2); // second row needs 2 more
+  g.stage = 4;
+  assert.strictEqual(g.leaderboard()[0].remaining, 0);
+});
+
+test('equal progress shares a rank; fewer remaining breaks a tie', () => {
+  const g = new Game();
+  g.join('a', 'A'); g.join('b', 'B'); g.join('c', 'C');
+  assert.deepStrictEqual(g.leaderboard().map((e) => e.rank), [1, 1, 1]);
+  const a = g.players.get('a');
+  g.drawn.push(...nums(a.card[0]).slice(0, 4));
+  g.setMarks('a', nums(a.card[0]).slice(0, 4));
+  const lb = g.leaderboard();
+  assert.strictEqual(lb[0].name, 'A');
+  assert.deepStrictEqual(lb.map((e) => e.rank), [1, 2, 2]);
+});
+
+test('regenerate and reset clear marks; public state has no player ids', () => {
+  const g = new Game();
+  const a = g.join('secret-id-123', 'A');
+  g.setMarks('secret-id-123', nums(a.card[0]));
+  g.regenerate('secret-id-123');
+  assert.strictEqual(a.marks.size, 0);
+  g.setMarks('secret-id-123', nums(a.card[0]));
+  g.reset();
+  assert.strictEqual(a.marks.size, 0);
+  assert.ok(!JSON.stringify(g.publicState()).includes('secret-id-123'));
+});
