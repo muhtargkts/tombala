@@ -94,3 +94,9 @@ button.ghostdark { background: #eee; color: #14213d; }
 .big.pop { animation: popsmall .6s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes popsmall { 0% { transform: scale(.6); } 60% { transform: scale(1.25); color: #fca311; } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .ball, .big, .cell, button.pulse { animation: none !important; } }
+
+/* ---------- language switch ---------- */
+.langswitch { display: inline-flex; border-radius: 99px; overflow: hidden; box-shadow: inset 0 0 0 2px #ffffff40; }
+.langswitch button { padding: 6px 12px; border-radius: 0; background: transparent; color: #fff; font-size: .85rem; }
+.langswitch button.sel { background: #fca311; color: #14213d; }
+.wrap > .langswitch { float: right; margin-top: 4px; }

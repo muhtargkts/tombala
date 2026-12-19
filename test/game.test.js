@@ -130,14 +130,17 @@ test('setMarks keeps only numbers on the player\'s own card', () => {
   assert.strictEqual(g.setMarks('a', 'nope'), false);
 });
 
+// Fixed cards with disjoint numbers so the ranking test is deterministic.
+const fixedCard = (base) => [0, 1, 2].map((r) => [...Array.from({ length: 5 }, (_, i) => base + r * 10 + i), null, null, null, null]);
+
 test('leaderboard ranks by correctly marked numbers; wrong marks do not count', () => {
   const g = new Game();
-  const a = g.join('a', 'Ayse');
-  const b = g.join('b', 'Mehmet');
-  const c = g.join('c', 'Cem');
+  const a = g.join('a', 'Ayse'); a.card = fixedCard(1);
+  const b = g.join('b', 'Mehmet'); b.card = fixedCard(31);
+  const c = g.join('c', 'Cem'); c.card = fixedCard(61);
   g.drawn.push(...nums(a.card[0]), ...nums(b.card[0]).slice(0, 2));
   g.setMarks('a', nums(a.card[0]));                       // 5 correct
-  g.setMarks('b', nums(b.card[0]));                       // 2 correct drawn, 3 marked but not drawn
+  g.setMarks('b', nums(b.card[0]));                       // 2 correct, 3 marked but not drawn
   g.setMarks('c', []);
   const lb = g.leaderboard();
   assert.deepStrictEqual(lb.map((e) => e.name), ['Ayse', 'Mehmet', 'Cem']);
