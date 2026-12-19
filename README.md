@@ -59,7 +59,9 @@ Stop the server with `Ctrl+C`.
 | Winners list | Who won Çinko 1, Çinko 2 and Tombala |
 | **Yeni Oyun** | Starts a new game and gives every player a fresh card |
 
-**Lobby screen:** before the first number is drawn, the admin page shows a big **QR code**. Put the laptop on a TV (or share the screen) and guests just scan it to join. If the laptop has several addresses (internet link and Wi-Fi), click the one you want under the QR code. The internet link is selected first when the tunnel is on. After the first draw, the QR shrinks to a small corner badge.
+**Lobby screen:** before the first number is drawn, the admin page shows a big **QR code**. Put the laptop on a TV (or share the screen) and guests just scan it to join. The lobby shows **two QR codes side by side**: 🌐 **İnternet** (the Cloudflare link, when there is one) and 📶 **Aynı Wi-Fi** (the laptop's local address; one per network if the laptop has several). Guests on the Wi-Fi can use either, everyone else uses the internet one. After the first draw, only the first QR remains, as a small corner badge.
+
+If you started `cloudflared` yourself (or use a named tunnel / your own domain), the server does not know the link. Either paste it into the field on the admin lobby ("Cloudflare / internet linkini yapıştır"), or start with `PUBLIC_URL=https://your-link npm start`. The QR appears right away.
 
 Under the lobby you see everyone who joined. Click **×** next to a name to remove that player (see "One card per person" below).
 
@@ -109,7 +111,7 @@ Notes:
 - The link is **random and changes every time** you start the tunnel. It is free and needs no Cloudflare account ("quick tunnel").
 - Traffic is HTTPS. The admin page is public on that address too, but it is protected by the random admin `key`. **Do not share the admin link.**
 - If `cloudflared` is missing or fails, the local Wi-Fi game still runs and the console tells you why.
-- You can also run the tunnel yourself: `cloudflared tunnel --url http://localhost:3000`.
+- You can also run the tunnel yourself: `cloudflared tunnel --url http://localhost:3000`, then paste the link into the admin lobby or start the game with `PUBLIC_URL=<link> npm start`.
 - Quick tunnels are meant for casual use. For a permanent address, set up a named Cloudflare tunnel (see Cloudflare docs) and point it at `http://localhost:3000`.
 
 ## Configuration
@@ -120,6 +122,7 @@ Environment variables (all optional):
 | --- | --- | --- |
 | `PORT` | `3000` | Port the server listens on |
 | `ADMIN_KEY` | random, printed at startup | Password for the admin page. Set it to keep the same admin link across restarts |
+| `PUBLIC_URL` | none | Public/internet link to show as a QR code when you run the tunnel yourself. Not needed with `npm run start:tunnel` |
 | `TUNNEL` | off | `1` / `true` starts the Cloudflare tunnel (same as `npm run start:tunnel`) |
 
 Example: `PORT=8080 ADMIN_KEY=mysecret npm run start:tunnel`
@@ -141,7 +144,8 @@ Limits: up to 200 players, names up to 24 characters, one card per name.
 | "Geçersiz admin anahtarı" | You opened `/admin` without the `?key=...` part. Use the full link from the console |
 | Port already in use | Use another port: `PORT=3001 npm start` |
 | A player lost their card (new phone, cleared browser data) | They will see "this name is taken". The host clicks **×** next to their name on the admin page, then they join again and get a new card (only sensible before numbers are drawn) |
-| QR code shows the wrong address | Click another address under the QR code. Make sure the laptop is on the same Wi-Fi as the phones |
+| Only the Wi-Fi QR code is shown, no internet one | The server only knows tunnels it started itself. Use `npm run start:tunnel`, or paste your Cloudflare link into the admin lobby, or set `PUBLIC_URL` |
+| Wi-Fi QR code shows the wrong address | The laptop has several network addresses; pick the QR whose address matches your Wi-Fi (usually `192.168.x.x`) |
 
 ## Rules reference
 

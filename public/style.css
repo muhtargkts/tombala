@@ -20,7 +20,11 @@ input { font: inherit; padding: 14px; border-radius: 12px; border: 0; width: 100
 
 .lobby { display: flex; gap: 32px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
 .qrbox { background: #fff; color: #14213d; padding: 12px; border-radius: 16px; text-align: center; }
-.qrbox img { display: block; width: min(60vw, 420px); height: auto; }
+.qrs { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+.qrbox img { display: block; width: min(42vw, 340px); height: auto; }
+.qrlabel { font-weight: 800; font-size: 1.2rem; }
+.pubform { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pubform input { flex: 1 1 200px; width: auto; }
 .lobbyinfo { max-width: 360px; }
 .lobbyinfo h1 { font-size: 3rem; margin: 0 0 8px; }
 .urls { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
@@ -32,5 +36,6 @@ input { font: inherit; padding: 14px; border-radius: 12px; border: 0; width: 100
 /* once the game has started the QR shrinks to a corner badge */
 body.started .lobby { justify-content: flex-start; margin-bottom: 0; }
 body.started .qrbox img { width: 110px; }
+body.started .qrbox:not(:first-child), body.started .pubform { display: none; }
 body.started .lobbyinfo, body.started .urls { display: none; }
 body.started .players { display: none; }

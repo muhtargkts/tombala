@@ -18,6 +18,15 @@ function lanUrls(port) {
     .map((i) => `http://${i.address}:${port}`);
 }
 
+/** Returns the origin of an http(s) URL, or null if it is not a usable public URL. */
+function normalizePublicUrl(input) {
+  try {
+    const u = new URL(String(input).trim());
+    if (!['http:', 'https:'].includes(u.protocol) || String(input).length > 200) return null;
+    return u.origin;
+  } catch { return null; }
+}
+
 function keysMatch(a, b) {
   const x = Buffer.from(String(a || ''));
   const y = Buffer.from(String(b || ''));
@@ -28,8 +37,8 @@ function keysMatch(a, b) {
  * Builds the HTTP + WebSocket server without starting it.
  * `state.tunnelUrl` can be set later by the tunnel helper.
  */
-function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
-  const state = { tunnelUrl: null };
+function createApp({ adminKey, port = 3000, game = new Game(), publicUrl = null } = {}) {
+  const state = { tunnelUrl: publicUrl ? normalizePublicUrl(publicUrl) : null };
   const app = express();
   app.disable('x-powered-by');
   const publicDir = path.join(__dirname, '..', 'public');
@@ -92,6 +101,13 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
         return broadcast();
       }
 
+      if (msg.type === 'publicUrl' && ws.role === 'admin') {
+        const url = msg.url ? normalizePublicUrl(msg.url) : null;
+        if (msg.url && !url) return send(ws, { type: 'error', error: 'bad-url' });
+        state.tunnelUrl = url;
+        return send(ws, { type: 'publicUrl', url });
+      }
+
       if (msg.type === 'regenerate' && ws.role === 'player') {
         const result = game.regenerate(ws.playerId);
         if (result.ok) send(ws, { type: 'card', card: result.card, gameId: game.gameId, regenerated: true });
@@ -130,4 +146,4 @@ function createApp({ adminKey, port = 3000, game = new Game() } = {}) {
   return { app, server, wss, game, state };
 }
 
-module.exports = { createApp, lanUrls, keysMatch, MAX_PLAYERS, MAX_BAD_KEYS };
+module.exports = { normalizePublicUrl, createApp, lanUrls, keysMatch, MAX_PLAYERS, MAX_BAD_KEYS };
